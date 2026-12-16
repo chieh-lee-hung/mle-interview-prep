@@ -1,6 +1,7 @@
 /* Colours, type and spacing */
 :root{color-scheme:light;--bg:#fff;--onac:#fff;--cink:#24292f;--hk:#a3330f;--hs:#0a6b3d;--hc:#6e7781;--hn:#0b5cad;--side:268px;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--soft:#fafafa;--soft2:#f0f0f0;--hot:#b5462b;--hotbg:#fbf1ee;--ok:#3d7a57;--okbg:#eff6f1;--mid:#9a6a12;--midbg:#faf5e9;--code:#f7f7f7;--k1:#3b6ea5;--k2:#a0672a;--k3:#3d7a57;--k4:#7a5a9a;--k5:#a34d6a;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:16px;--ink:#2f3337;--mut:#6a737d;--line:#eaecef;--ac:#2b6cb0;--head:#24292e;--text2:#4f565d;--sidetx:#364149;--label:#8a9096;--sel:#eef4fb;--sidebg:#fafafa;--node:#fff;--grp:#fbfbfc;--rule:#d1d5da;--edge:#999;--tip:#333;--faint:#868e96}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%} /* stops iPhone Safari from enlarging code */
 body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"kern","liga"}
 a{text-underline-offset:3px;color:var(--ac)}
 h1,h2{line-height:1.3;margin:0}
@@ -333,7 +334,7 @@ q.say{display:block;quotes:"\201C" "\201D";font-family:inherit;font-size:var(--s
 .tt i::before,.tt i::after,.tt i b{content:'';display:block;width:14px;height:2px;background:currentColor;border-radius:1px}
 .hide{display:none}
 .bn{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{padding:22px 18px 48px}
+main{padding:22px 18px calc(150px + env(safe-area-inset-bottom))} /* clears the floating toolbar of phone browsers */
 .tree{position:fixed;z-index:40;left:0;top:0;bottom:0;height:auto;width:min(86vw,340px);transform:translateX(-102%);visibility:hidden}
 .tree.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax rgba(0,0,0,.32)}
 .t-cs a,.t-ref a,.t-mod>summary{min-height:40px;align-items:center}
@@ -350,6 +351,8 @@ main{padding:22px 18px 48px}
 
 @media (max-width:640px){
 h1{font-size:24px}
+.bn{display:none}
+.code pre{font-size:12.5px}
 .pn{flex-wrap:wrap}
 .pn .btn{max-width:100%;flex:1 1 100%;text-align:center}
 .pn .nx{order:-1}
@@ -373,9 +376,9 @@ html,body{height:100%;overflow:hidden}
 .app.closed .show:hover{background:var(--soft)}
 .app.closed main{padding-left:68px}
 .app.closed .page{max-width:1480px}
-main{height:100%;min-height:0;overflow:hidden;padding:22px 32px 14px;display:flex}
+main{height:100%;min-height:0;overflow:hidden;padding:22px 32px 26px;display:flex}
 .page{--py:10px;--gap:22px;--ph:150px;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;font-size:var(--fs);line-height:1.55}
-main.flow{overflow:auto;display:block}
+main.flow{overflow:auto;display:block;padding-bottom:48px}
 .page,.page.up,.page.up2,.page.d1,.page.d2{--fs:16px;--fss:14px;--fsl:18px;--say:16px;--fc:13px}
 .tree{height:100%}
 .sbar{margin:24px 0 0}
@@ -422,7 +425,7 @@ main.flow{overflow:auto;display:block}
 .page.d1{--py:7px;--gap:16px;--ph:128px}
 .page.d2{--py:5px;--gap:12px;--ph:98px}
 .page>*{flex:none}
-.page>.body{flex:1;min-height:0}
+.page>.body{flex:1;min-height:0;margin-bottom:12px}
 .xgrid{display:flex;flex-direction:column}
 .xgrid>*{flex:none}
 .qtbl{font-size:var(--fss);line-height:1.45}
@@ -436,7 +439,8 @@ main.flow{overflow:auto;display:block}
 
 @media (min-width:1000px) and (max-width:1199px){
 :root{--side:244px}
-main{padding:18px 20px 12px}
+main{padding:18px 20px 24px}
+main.flow{padding-bottom:48px}
 .ci input{width:88px}
 }
 
