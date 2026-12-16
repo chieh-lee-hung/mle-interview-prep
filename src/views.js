@@ -52,9 +52,12 @@ function fitCode(pg){$$('.code pre',pg).forEach(pre=>{pre.style.fontSize='';cons
 const SKIP='pre,svg,a,button,h1,h2,label,select,.pin,.tm,.kn,.pn,.ctx,th,.il,.chips,.sbar';
 function terms(pg){
  if(pg.classList.contains('rpage'))return;
+ const walk=()=>document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ /* most words are not on the page: look in its whole text first, walk the nodes only for the ones found */
+ let all='';for(let w=walk(),n;n=w.nextNode();)all+=' '+n.data;
  for(const t of TM){
-  if(pg.querySelector(`.tm[data-i="${t.i}"]`))continue;
-  const w=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  if(!t.re.test(all)||pg.querySelector(`.tm[data-i="${t.i}"]`))continue;
+  const w=walk();
   let n;while(n=w.nextNode()){const m=t.re.exec(' '+n.data);if(!m)continue;
    const at=m.index+m[1].length-1,r=n.splitText(Math.max(0,at));r.splitText(m[2].length);
    const s=document.createElement('span');s.className='tm';s.tabIndex=0;s.dataset.i=t.i;s.dataset.tip=t.d;s.textContent=r.data;r.replaceWith(s);break}}}
@@ -221,7 +224,8 @@ function setHide(v){S.hide=v;document.querySelector('.app').classList.toggle('cl
 $('#show').onclick=()=>setHide(false);
 addEventListener('hashchange',go);
 FITQ.addEventListener('change',go);NARROW.addEventListener('change',placeTools);
-let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(fitPage,120)});
+/* a phone fires resize each time its toolbar hides or shows; only the one-screen layout needs refitting */
+let rz=0;addEventListener('resize',()=>{if(!FITQ.matches)return;clearTimeout(rz);rz=setTimeout(fitPage,120)});
 tt.onclick=e=>{e.stopPropagation();const o=treeEl.classList.toggle('open');tt.setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{if(treeEl.classList.contains('open')&&!e.target.closest('#tree')){treeEl.classList.remove('open');tt.setAttribute('aria-expanded','false')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){treeEl.classList.remove('open');tt.setAttribute('aria-expanded','false');return}if(dlg.open||e.target.closest('input,textarea,select,summary')||e.altKey||e.metaKey||e.ctrlKey)return;if(cur.key)cur.key(e)});

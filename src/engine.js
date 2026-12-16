@@ -7,11 +7,14 @@ function Fig(svg,def){
  const E=def.e.map(a=>({f:a[0],t:a[1],m:a[2]||'',b:a[3]||0,l:a[4]||''}));
  const G=def.g||[];
  let st={on:N.filter(n=>n.st==='on').map(n=>n.id),hot:N.filter(n=>n.st==='hot').map(n=>n.id),dim:N.filter(n=>n.st==='dim').map(n=>n.id),fl:E.filter(e=>e.m).map(e=>`${e.f}-${e.t}:${e.m}`),sub:{}};
- let dots=[],raf=0,W=0,Hv=0,nar=false,cw,rh,nw,nh=46,oy=0;
+ let dots=[],raf=0,vis=true,W=0,Hv=0,nar=false,cw,rh,nw,nh=46,oy=0;
  /* zone labels need room: once at the top when every zone starts on the first row, else above every row */
  const box=svg.parentElement,fitH=()=>getComputedStyle(svg).position==='absolute',top=G.length&&G.every(g=>g[2]===0),gap=G.length&&!top?18:0,tg=top?18:0;
  box.style.setProperty('--fh',def.r*(80+gap)+tg+'px');
  const ro=new ResizeObserver(()=>{const w=Math.round(box.getBoundingClientRect().width),h=fitH()?box.clientHeight:0;if(w&&(w!==W||h!==Hv))build()});ro.observe(box);ROs.push(ro);
+ /* the dots move only while the diagram is on screen */
+ const io=new IntersectionObserver(es=>{const v=es[es.length-1].isIntersecting;if(v===vis)return;vis=v;v?start():cancelAnimationFrame(raf)});io.observe(box);ROs.push(io);
+ const start=()=>{cancelAnimationFrame(raf);if(vis)raf=requestAnimationFrame(tick)};
  const pos=n=>{const c=nar?n.r:n.c,r=nar?n.c:n.r;return[(c+.5)*cw,(r+.5)*rh+oy+tg]};
  const clip=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],t=Math.min(dx?(nw/2+3)/Math.abs(dx):1e9,dy?(nh/2+3)/Math.abs(dy):1e9);return[p[0]+dx*t,p[1]+dy*t]};
  const pt=p=>p.map(v=>v.toFixed(1)).join(' ');
@@ -76,11 +79,13 @@ function Fig(svg,def){
   for(const p of $$('.eg,.ah',svg)){const m=fl[p.dataset.e],b=p.classList.contains('ah')?'ah':'eg';p.setAttribute('class',b+(m==='cut'?' cut':m==='slow'?' sl':m==='off'?' off':m?' fl':''))}
   const g=$('.dots',svg);g.textContent='';dots=[];
   for(const[e,m]of Object.entries(fl)){if(m==='cut'||m==='off')continue;const p=$(`path.eg[data-e="${e}"]`,svg);if(!p)continue;
-   const L=p.getTotalLength();if(L<44)continue;const slow=m==='slow',dirs=m==='both'?[1,-1]:m==='back'?[-1]:[1];
-   dirs.forEach((dir,j)=>{for(let i=0;i<2;i++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',slow?4.5:3.2);c.setAttribute('class','dot'+(slow?' sl':''));g.appendChild(c);dots.push({c,p,L,dir,o:i/2+j*.25,dur:Math.max(.9,L/(slow?36:120))})}})}
-  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+   const L=p.getTotalLength();if(L<44)continue;/* points along the edge, read once: asking the path in every frame forces a layout per dot */
+   const k=p.getAttribute('d').includes('Q')?24:1,pts=[];for(let i=0;i<=k;i++){const q=p.getPointAtLength(L*i/k);pts.push([q.x,q.y])}
+   const slow=m==='slow',dirs=m==='both'?[1,-1]:m==='back'?[-1]:[1];
+   dirs.forEach((dir,j)=>{for(let i=0;i<2;i++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',slow?4.5:3.2);c.setAttribute('class','dot'+(slow?' sl':''));g.appendChild(c);dots.push({c,pts,dir,o:i/2+j*.25,dur:Math.max(.9,L/(slow?36:120))})}})}
+  start()}
  function tick(now){if(!svg.isConnected)return;const t=now/1000;
-  for(const q of dots){let f=RM?(q.o+.25)%1:(t/q.dur+q.o)%1;if(q.dir<0)f=1-f;const P=q.p.getPointAtLength(f*q.L);q.c.setAttribute('cx',P.x.toFixed(1));q.c.setAttribute('cy',P.y.toFixed(1))}
+  for(const q of dots){let f=RM?(q.o+.25)%1:(t/q.dur+q.o)%1;if(q.dir<0)f=1-f;const n=q.pts.length-1,i=Math.min(n-1,Math.floor(f*n)),u=f*n-i,a=q.pts[i],b=q.pts[i+1];q.c.setAttribute('cx',(a[0]+(b[0]-a[0])*u).toFixed(1));q.c.setAttribute('cy',(a[1]+(b[1]-a[1])*u).toFixed(1))}
   if(!RM&&dots.length)raf=requestAnimationFrame(tick)}
  build();
  return{set(s){st={on:[],hot:[],dim:[],fl:[],sub:{},...s};build()}}}
