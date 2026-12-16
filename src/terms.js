@@ -1,0 +1,101 @@
+/* =====================================================================
+   WORDS: hover (or tap) an underlined word for a one-line meaning.
+   Order matters: longer terms first, so "feature store" wins over "feature".
+   ===================================================================== */
+const TERMS=[
+['feature stores?','Keeps feature values for training (offline, with history) and serves the latest ones by key at request time (online).'],
+['feature jobs?','An offline job that computes features from raw data on a schedule and writes them to the feature store.'],
+['model servers?','A service that loads a trained model and returns scores for the inputs it gets.'],
+['ranking services?|rankers?','The ranking model, or the service around it that gathers candidates and features, gets scores and sorts the results.'],
+['vector index|ANN index','An index of vectors that finds the nearest ones to a query vector fast.'],
+['train/serve skew','A feature is computed one way in training and another way in serving, so the live model sees different numbers.'],
+['tail latency','The slow end of the response times, e.g. the p99.'],
+['latency budget','The total time a request may take, split into a share for each step.'],
+['latency','Time from the request to the answer.'],
+['p50','The median: half of the requests are faster than this.'],
+['p99','99% of requests are faster than this; the slowest 1% are slower.'],
+['p95','95% of requests are faster than this; the slowest 5% are slower.'],
+['QPS','Queries (requests) per second.'],
+['fan-out','One request calls many servers at the same time.'],
+['shards?','One part of a dataset or index that is split across machines.'],
+['hedged requests?','If a call is slow, send a copy to another replica and use whichever answers first.'],
+['garbage-collection pause','The runtime briefly stops the program to free memory.'],
+['timeouts?','The longest you wait for a call before giving up.'],
+['fallbacks?','A simpler answer used when the main one fails or is too slow, e.g. a list of popular items.'],
+['headroom','Spare time or capacity kept free for surprises.'],
+['multi-get','Read many keys in one call instead of one call per key.'],
+['gateway','The entry service: checks the user and routes the request.'],
+['re-rank(?:ing)?','A last step that reorders the scored list, e.g. for diversity or business rules (not the cross-encoder reranker, ch. 6).'],
+['retrieval','The cheap first step: fetch the few items or documents most likely to be relevant, out of all of them.'],
+['candidates?','The items kept by retrieval for the expensive model to score.'],
+['recall@(?:\d+|k)','Of the items that are really relevant, the share found in the top k.'],
+['ROC-AUC|AUC','Chance that a random positive gets a higher score than a random negative. 0.5 = random, 1.0 = perfect order.'],
+['PR-AUC','Area under the precision–recall curve; more telling than ROC-AUC when positives are rare.'],
+['calibrat(?:ed|ion)','Calibrated: of all cases scored 0.8, about 80% really are positive.'],
+['chargebacks?','A card payment the bank reverses after the customer disputes it; the fraud label, often weeks late.'],
+['NDCG(?:@\d+)?','Ranking quality: relevant items near the top count more. 1.0 is a perfect order.'],
+['dot products?','Multiply two vectors element by element and add up: a similarity score.'],
+['embeddings?|embedding vectors?','A list of numbers that stands for an item or a user. Similar things get similar vectors.'],
+['HNSW','A graph-based index for approximate nearest-neighbour search: fast, slightly inexact.'],
+['PQ','Product quantization: compresses each vector to a few bytes.'],
+['quantiz(?:e|ation|ed)','Store numbers with fewer bits, e.g. int8 instead of float32: less memory, slightly less precise.'],
+['float32|fp32','4 bytes per number.'],
+['bf16|bfloat16','Brain float: 2 bytes per number with the same range as fp32 but fewer digits.'],
+['int8','1 byte per number.'],
+['int4','Half a byte per number.'],
+['GBDT','Gradient-boosted decision trees: many small trees, each fixing the errors of the ones before. Strong on table data.'],
+['LambdaMART','GBDT trained with pairwise gradients, each weighted by how much swapping the pair changes NDCG.'],
+['logistic regression','A linear model that outputs a probability.'],
+['(?<!known )baselines?','The simplest model that works. Every upgrade has to beat it.'],
+['BM25','A classic keyword-matching score for text search.'],
+['Kafka','A log of events: services write to it, jobs read from it.'],
+['position bias','People click top results more, just because they are on top.'],
+['graded labels','Labels with levels, e.g. order 3, click 1, nothing 0.'],
+['guardrail metrics?','In an A/B test: metrics that must not get worse, e.g. latency or cancellations.'],
+['online metric','Measured on live users, in an A/B test.'],
+['offline metric','Measured on past data, before launch.'],
+['A/B tests?','Live users are split at random between the old and the new version.'],
+['shadow','The new model runs on real traffic, but nobody sees its results.'],
+['canary','The new model serves a small share of users first.'],
+['drift(?! far)','The input data or the predictions change over time.'],
+['PSI','Population stability index: how far a distribution has moved; by a common rule of thumb, above 0.2 is a clear shift.'],
+['KV cache','During generation, the keys and values of earlier tokens are kept, so they are not computed again.'],
+['GQA','Grouped-query attention: each group of query heads shares one key/value head, so the KV cache is smaller.'],
+['paged attention','Keeps the KV cache in small blocks, like virtual memory, so little memory is wasted.'],
+['vLLM','An open-source LLM server that uses paged attention.'],
+['LoRA','Freeze the weights and train a small low-rank update B·A: far fewer trainable parameters and optimizer state.'],
+['ZeRO|FSDP','Split weights, gradients and optimizer state across GPUs, so a big model fits.','c'],
+['Adam state','Adam keeps two extra numbers per parameter: running averages of the gradient and its square.'],
+['fine-tun(?:e|ing)','Keep training a pretrained model on your own data.'],
+['parameters?','The numbers a model learns: its weights and biases.'],
+['memory bandwidth','How many bytes per second the GPU reads from its memory.'],
+['tokens?','A piece of text, about ¾ of an English word.'],
+['batching','Process many requests together, so one pass over the weights serves all of them.'],
+['tensors?','An array of numbers with a shape, e.g. (32, 50).'],
+['logits?','Raw model outputs, before the sigmoid or softmax.'],
+['sigmoid','Turns any number into a probability between 0 and 1.'],
+['gradients?','How much the loss changes when a parameter changes a little.'],
+['learning rate','The step size of each update.'],
+['(?<!expected )loss(?! of recall)','One number that says how wrong the predictions are.'],
+['optimizer','Updates the parameters from their gradients, e.g. SGD or Adam.'],
+['dropout','During training, randomly zero some values, so the model cannot rely on any single one.'],
+['BatchNorm','Normalizes each batch during training; uses stored averages at inference.'],
+['warmup','Start with a small learning rate and raise it over the first steps.'],
+['epochs?','One pass over the whole training set.'],
+['NaN','"Not a number": the result of e.g. 0 × infinity. Once it appears, it spreads.'],
+['features?','One number about the user, the item or the context that the model reads, e.g. orders in the last 7 days.']];
+/* chapters add their own words to TERMS_X; they are tried before the general list */
+const TERMS_X=[];let TM=[];
+const initTerms=()=>{TM=[...TERMS_X,...TERMS].map(([re,d,c],i)=>({i,re:new RegExp('(^|[^\\w@/-])('+re+')(?![\\w@-])',c?'':'i'),d}))};
+const termDef=t=>{const m=TM.find(x=>x.re.test(' '+t));return m?m.d:''};
+const KIND={user:'User or app: where a request starts.',svc:'Service: runs code for each request.',db:'Store: keeps data for fast reads.',model:'Model: turns inputs into scores.',queue:'Queue: events waiting to be processed.',fn:'Step or job: a computation.',gpu:'Hardware: CPU or GPU.',data:'Data: a table, a tensor or a log.',metric:'A number we measure.'};
+const nodeTip=(t,kind)=>[KIND[kind],termDef(t)].filter(Boolean).join(' ');
+
+const FST=[['clar','Clarify'],['met','Metrics'],['data','Data'],['feat','Features'],['model','Model'],['serve','Serving'],['mon','Monitoring']];
+const FID=FST.map(x=>x[0]);
+const FMIN=[5,5,5,5,7,8,5];
+const frameFig=(sub,st,fl)=>({c:7,r:2,nw:112,minc:62,n:FST.map((x,i)=>[x[0],i,0,x[1],sub?sub[i]:FMIN[i]+' min',st?st[i]:'on']),
+ e:[...FID.slice(1).map((id,i)=>[FID[i],id,fl?fl[i]:'go']),['mon','data',fl?fl[6]:'go',-150]]});
+const REQF={c:5,r:3,n:[['app',0,1,'App','user','','user'],['gw',1,1,'Gateway','auth · A/B','','svc'],['svc',2,1,'Ranker','coordinates','','svc'],['retr',3,0,'Retrieval','BM25 + ANN','','svc'],['fs',3,1,'Feature store','online KV','','db'],['model',3,2,'Model server','GBDT','','model'],['stream',4,0,'Feature jobs','batch · stream','','fn'],['db',4,1,'Orders DB','SQL','','db']],
+ e:[['app','gw'],['gw','svc'],['svc','retr'],['svc','fs'],['svc','model'],['stream','fs'],['fs','db']]};
+const MIN_BAR=items=>({u:'min',budget:45,tl:'Total',items});
