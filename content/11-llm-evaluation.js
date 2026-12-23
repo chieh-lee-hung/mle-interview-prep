@@ -1,14 +1,15 @@
 /* c09 helpers. C09S: slice gap and the n at which it is significant (unpaired, 95%). C09P: power, paired vs unpaired */
-const C11S=(h,dr)=>{const A=.9*(1-h)+.6*h,pb=.6-dr/100,B=.95*(1-h)+pb*h,vo=A*(1-A)+B*(1-B),vh=.24+pb*(1-pb),g=100*(B-A),z=1.96**2;
+const C11S=(h,dr)=>{const A=.9*(1-h)+.6*h,pb=.6-dr/100,B=.95*(1-h)+pb*h,vo=A*(1-A)+B*(1-B),vh=.24+pb*(1-pb),g=100*(B-A),z=(1.96+.8416)**2; // 80% power
  return{g,cg:n=>196*Math.sqrt(vo/n),ch:n=>196*Math.sqrt(vh/(n*h)),no:Math.abs(g)<1e-9?Infinity:z*vo/(g/100)**2,nh:z*vh/(dr/100)**2/h}};
 const C11P=(d,f)=>{const pb=Math.min(.8+d,.999),z=1.96+.8416;return{vp:f-d*d,vu:.16+pb*(1-pb),pw:(n,va)=>100*Phi(d/Math.sqrt(va/n)-1.96),n:va=>z*z*va/(d*d)}};
 LES[11]={t:'Evaluating LLM systems',
 cs:[
 {t:'Eval sets and metrics',
 one:`Before you can say a change helps, you need a fixed test to run it on. That is the golden set: a frozen, versioned set of items sampled from real traffic and past failures. Scorers ${K(2)} grade each answer, and the report ${K(3)} gives a pass rate per slice, not only overall.`,
-fig:{c:3,r:2,n:[['logs',0,0,'Real traffic','sampled queries','on','data'],['fails',0,1,'Failure cases','bugs, complaints','on','data'],['gold',1,0,'Golden set v3','frozen, versioned','on','db'],['sys',2,0,'System','under test: prompt+LLM','on','model'],['score',2,1,'Scorers','match · F1 · rubric','on','fn',2],['rep',1,1,'Per-slice report','pass rate per slice','on','metric',3]],
- e:[['logs','gold','off'],['fails','gold','off'],['gold','sys','off'],['sys','score','off'],['score','rep','off']]},
-num:{h:`“Paris, France” vs gold “Paris”: exact match 0 ${K(1)}, token F1 = 2PR/(P+R) = 0.67 ${K(2)}`,calc:1},
+an:FIG.goldset,
+num:{h:`“Paris, France” vs gold “Paris”: exact match 0 ${K(1)}, token F1 0.67 ${K(2)}`,
+ f:TX`F_{1} = \frac{2 P R}{P + R} = \frac{2 × 0.5 × 1}{0.5 + 1} = 0.67`,
+ w:[['P','answer words that are right: 1 of 2'],['R','gold words that were found: 1 of 1']],calc:1},
 plot:{alt:'Gap between v2 and v1 with its 95% interval (unpaired) as the eval set grows, overall and on the hard slice alone. Illustrative slices: easy 90 → 95%, hard 60% → 60% minus the chosen drop',
  in:[{k:'h',l:'Hard items',min:5,max:50,step:5,v:10,u:'%'},{k:'dr',l:'Hard slice change',opts:[[5,'−5 pts'],[10,'−10 pts'],[20,'−20 pts']],v:1}],
  x:{min:100,max:20000,log:1,l:'eval items n (log scale)',t:[[100,'100'],[1000,'1k'],[10000,'10k']]},y:{min:-40,max:25,l:'v2 − v1 (points)',t:[-30,0,15]},
@@ -16,7 +17,7 @@ plot:{alt:'Gap between v2 and v1 with its 95% interval (unpaired) as the eval se
   o.push({k:'band',p:ns.map(n=>[n,S.g-S.cg(n),S.g+S.cg(n)]),c:3},{k:'line',p:ns.map(n=>[n,S.g]),c:3,l:'overall'},
    {k:'band',p:ns.map(n=>[n,-v.dr-S.ch(n),-v.dr+S.ch(n)]),c:'hot'},{k:'line',p:ns.map(n=>[n,-v.dr]),c:'hot',l:'hard slice'});
   if(S.nh<=2e4)o.push({k:'vx',x:Math.max(S.nh,100),c:'hot',l:'drop visible'});return o},
- out:v=>{const S=C11S(v.h/100,v.dr),r=n=>n>2e5?'over 200k':nf(Math.round(n/50)*50);return`${v.h}% hard: overall ${S.g>0?'+':''}<b>${nf(S.g,1)}</b> pts, shows from ≈ ${r(S.no)} items · the hard-slice drop needs ≈ <b>${r(S.nh)}</b> items (${r(S.nh*v.h/100)} hard ones)`}},
+ out:v=>{const S=C11S(v.h/100,v.dr),r=n=>n>2e5?'over 200k':nf(Math.round(n/50)*50);return`${v.h}% hard items, easy +5, hard −${v.dr}: overall ${S.g>0?'+':''}<b>${nf(S.g,1)}</b> pts, needs ≈ ${r(S.no)} items · hard-slice drop: ≈ <b>${r(S.nh)}</b> items (${S.nh>2e5?'over 200k':nf(Math.round(S.nh/50)*50*v.h/100)} hard ones) at 80% power; a paired test needs fewer (11.4)`}},
 fx:`The golden set only works while the system has never seen it. Once items leak into prompts or fine-tuning data, scores rise without the system getting better; this is contamination. So keep the set out of both and check for overlap. Then read every slice: in the plot, the overall line can show a gain while the hard slice drops, and that drop needs far more items to show.`,
 code:{src:`import re
 import pandas as pd
@@ -45,26 +46,27 @@ pairs = list(zip(df.pred, df.gold))
 
 {t:'LLM-as-judge and its pitfalls',
 one:`Grading answers by hand is slow, so an LLM judge ${K(1)} often grades them against a rubric instead. But judges have biases: they favour the answer shown first, longer answers and their own model's outputs. So before you trust one, you check its agreement ${K(3)} with human labels.`,
-fig:{c:3,r:2,n:[['out',0,0,'Model answers','300 items','on','data'],['judge',1,0,'LLM judge','rubric → pass/fail','hot','model',1],['kap',2,0,'Agreement','Cohen’s κ','on','metric',3],['swap',0,1,'Swap order','A, B → B, A','on','fn',2],['hum',1,1,'Human labels','same 300 items','on','data']],
- e:[['out','judge','off'],['swap','judge','off',0,'same verdict?'],['judge','kap','off'],['hum','kap','off']]},
-num:{h:`κ = (pₒ − pₑ) / (1 − pₑ): pₒ = agreement seen, pₑ = agreement by chance ${K(3)}`,calc:1},
+an:FIG.kappa,
+num:{h:`84% agreement sounds high, but chance alone gives 59%: κ = 0.61 ${K(3)}`,
+ f:TX`κ = \frac{p_{o} − p_{e}}{1 − p_{e}} = \frac{0.84 − 0.59}{1 − 0.59} = 0.61`,
+ w:[['p_{o}','agreement you see'],['p_{e}','agreement by chance']],calc:1},
 plot:{alt:'Raw agreement and Cohen’s kappa between a judge and humans as the judge passes more bad answers (assumed cause: long bad answers, verbosity bias). Judge passes 90% of good answers and 10% + the slider of bad ones (illustrative). κ ≥ 0.6 is a rule of thumb.',
  in:[{k:'b',l:'Bad answers passed',min:0,max:.5,step:.05,v:.2,f:r=>'+'+Math.round(r*100)+'%'},{k:'pi',l:'Humans pass',opts:[[.5,'50%'],[.7,'70%'],[.9,'90%']],v:1}],
  x:{min:0,max:.5,l:'extra bad answers the judge passes',t:[[0,'0'],[.25,'+25%'],[.5,'+50%']]},y:{min:0,max:1,l:'agreement',t:[0,.5,1]},
  d:v=>{const st=b=>{const po=v.pi*.9+(1-v.pi)*(.9-b),j=v.pi*.9+(1-v.pi)*(.1+b),pe=v.pi*j+(1-v.pi)*(1-j);return[po,(po-pe)/(1-pe)]};const xs=rng(0,.5,26),s=st(v.b);
-  return[{k:'hy',y:.6,c:'hot',l:'κ 0.6'},{k:'line',p:xs.map(b=>[b,st(b)[0]]),c:'mut',dash:1,l:'raw agreement'},{k:'line',p:xs.map(b=>[b,st(b)[1]]),c:3,l:'κ'},{k:'dot',x:v.b,y:s[0],c:'mut'},{k:'dot',x:v.b,y:s[1],c:3}]},
+  return[{k:'hy',y:.6,c:'ac',l:'κ 0.6'},{k:'line',p:xs.map(b=>[b,st(b)[0]]),c:'mut',dash:1,l:'raw agreement'},{k:'line',p:xs.map(b=>[b,st(b)[1]]),c:3,l:'κ'},{k:'dot',x:v.b,y:s[0],c:'mut'},{k:'dot',x:v.b,y:s[1],c:3}]},
  out:v=>{const po=v.pi*.9+(1-v.pi)*(.9-v.b),j=v.pi*.9+(1-v.pi)*(.1+v.b),pe=v.pi*j+(1-v.pi)*(1-j),k=(po-pe)/(1-pe);return`Judge passes <b>${nf(j*100)}%</b>, humans <b>${nf(v.pi*100)}%</b> · agreement <b>${nf(po,2)}</b> · κ <b>${nf(k,2)}</b> → ${ok(k>=.6?'κ ≥ 0.6 (rule of thumb)':'κ < 0.6 (rule of thumb): recalibrate',k>=.6)}`}},
-fx:`Raw agreement flatters a judge when most answers pass, because a judge that passes everything already agrees most of the time. Cohen's κ removes that chance agreement, so report κ against blind human labels. Also judge each pair in both orders ${K(2)} and count how often the verdict flips. In the plot, let the judge pass more bad answers and watch κ fall faster than raw agreement.`,
+fx:`Raw agreement flatters a judge when most answers pass, because a judge that passes everything already agrees most of the time. Cohen’s κ removes that chance agreement. κ also drops when nearly all answers pass, so report the share of bad answers caught too. And judge each pair in both orders ${K(2)} and count how often the verdict flips. In the plot, let the judge pass more bad answers and watch κ fall.`,
 code:{src:`import numpy as np
 from sklearn.metrics import cohen_kappa_score
 
 rng = np.random.default_rng(0)
-n = 2000
+n = 50_000
 human = rng.random(n) < 0.7        # human says pass
 long = rng.random(n) < 0.5         # long answer?
 1|# LLM judge: passes 90% of good, 10% of bad answers,
-1|# +0.3 pass chance if a bad answer is long
-1|p = np.where(human, 0.9, 0.1 + 0.3 * long)
+1|# +0.4 pass chance if a bad answer is long
+1|p = np.where(human, 0.9, 0.1 + 0.4 * long)
 1|judge = rng.random(n) < p
 2|# swap order: same verdict for A, B and B, A?
 2|# order bias: 30% of calls just pick the first
@@ -73,29 +75,30 @@ long = rng.random(n) < 0.5         # long answer?
 2|    lazy = rng.random(n) < 0.3
 2|    return np.where(lazy, a_first, good_a)
 2|same = pick_a(True) == pick_a(False)
-2|print(same.mean().round(2))      # 0.71 consistent
+2|print(same.mean().round(2))      # 0.7 consistent
 3|# agreement: raw, then Cohen's κ
-3|print((judge == human).mean().round(2))   # 0.85
+3|print((judge == human).mean().round(2))   # 0.84
 3|kappa = cohen_kappa_score(human, judge)
-3|print(round(kappa, 2))                    # 0.64`}},
+3|print(round(kappa, 2))                    # 0.61`}},
 
 {t:'Agent success, cost and latency',
 one:`An agent can pass a task once and fail the same task the next time, so one run per task tells you little. Run each task k times ${K(1)}, grade the end state and the steps ${K(2)}, and keep every trace so you can track cost and p95 latency ${K(3)}.`,
-fig:{c:3,r:2,n:[['task',0,0,'Task + env','start state','on','data'],['agent',1,0,'Agent','k runs per task','on','svc',1],['grade',2,0,'Grader','end state + steps','on','fn',2],['trace',1,1,'Trace','steps, tokens, ms','on','data',3],['met',2,1,'Metrics','pass^k · p95 · cost','on','metric',3]],
- e:[['task','agent','off'],['agent','grade','off'],['agent','trace','off'],['grade','met','off'],['trace','met','off']]},
-num:{h:`Mean success 67%: if tasks were alike, all 8 runs pass 0.67⁸ = 4%; tasks differ, so 13% ${K(2)}`,il:1},
+an:FIG.reliab,
+num:{h:`Mean success 67%, yet only 13% of tasks pass all 8 runs ${K(2)}`,
+ f:TX`\text{pass^8} = \frac{1}{N} \sum_{i} p_{i}^{8}`,
+ w:[['p_{i}','chance that one run of task i passes'],['N','tasks; if all had 0.67: 0.67⁸ = 4%']],il:1},
 plot:{alt:'pass@k and pass^k when the success rate p differs per task, p ~ Beta with the chosen mean and spread; the dashed line assumes every task has the mean p',
  in:[{k:'m',l:'Mean success',min:1/6,max:11/12,step:1/12,v:2/3,f:r=>r.toFixed(2)},{k:'s',l:'Tasks differ',opts:[[60,'little'],[6,'medium'],[2,'a lot']],v:1}],
  x:{min:1,max:10,l:'k (runs per task)',t:[1,2,4,6,8,10]},y:{min:0,max:100,l:'%',t:[0,50,100]},
  d:v=>{const a=v.m*v.s,b=(1-v.m)*v.s,E=(a,b,k)=>{let r=1;for(let i=0;i<k;i++)r*=(a+i)/(a+b+i);return r},ks=rng(1,10,10);
-  return[{k:'line',p:ks.map(k=>[k,(1-E(b,a,k))*100]),c:2,l:'pass@k'},{k:'line',p:ks.map(k=>[k,E(a,b,k)*100]),c:'hot',l:'pass^k'},{k:'line',p:ks.map(k=>[k,v.m**k*100]),c:'mut',dash:1,l:'same p for all'}]},
+  return[{k:'line',p:ks.map(k=>[k,(1-E(b,a,k))*100]),c:2,l:'pass@k'},{k:'line',p:ks.map(k=>[k,E(a,b,k)*100]),c:'ac',l:'pass^k'},{k:'line',p:ks.map(k=>[k,v.m**k*100]),c:'mut',dash:1,l:'same p for all'}]},
  out:v=>{const a=v.m*v.s,b=(1-v.m)*v.s,E=(a,b,k)=>{let r=1;for(let i=0;i<k;i++)r*=(a+i)/(a+b+i);return r};return`k = 8: pass@8 <b>${nf((1-E(b,a,8))*100,1)}%</b> · pass^8 <b>${nf(E(a,b,8)*100,1)}%</b> · if all tasks had p = ${v.m.toFixed(2)}: <b>${nf(v.m**8*100,1)}%</b>`}},
 fx:`The common mistake is to report pass@k, the share of tasks where at least one of k runs works. That hides an agent that fails one run in three, because users get one run, not the best of k. Report pass^k, where all k runs must work, and keep pass@k for when a checker such as unit tests picks the good run. In the plot, make tasks differ more and watch pass^k rise above the dashed line.`,
 code:{src:`import numpy as np
 from math import comb
 
 rng = np.random.default_rng(0)
-tasks, n = 50, 8             # 8 runs per task
+tasks, n = 500, 8            # 8 runs per task
 p = rng.beta(4, 2, tasks)    # success rate per task
 1|# agent: n = 8 runs of every task
 1|ok = rng.random((tasks, n)) < p[:, None]
@@ -107,20 +110,20 @@ p = rng.beta(4, 2, tasks)    # success rate per task
 2|def pass_hat(k):  # all k work (tau-bench)
 2|    return np.mean([comb(x, k) / comb(n, k)
 2|                    for x in c])
-2|print(round(pass_at(1), 2))    # 0.59
-2|print(round(pass_at(4), 2))    # 0.91
-2|print(round(pass_hat(4), 2))   # 0.23
+2|print(round(pass_at(1), 2))    # 0.67
+2|print(round(pass_at(8), 2))    # 0.99
+2|print(round(pass_hat(8), 2))   # 0.13
 3|# trace and metrics: p95 seconds, tokens per success
 3|secs = rng.lognormal(3, 0.5, (tasks, n))
 3|toks = rng.integers(2_000, 20_000, (tasks, n))
-3|print(np.percentile(secs, 95).round(1))  # 40.0 s
-3|print(toks.sum() // ok.sum())  # 18933 per success`}},
+3|print(np.percentile(secs, 95).round(1))  # 45.5 s
+3|print(toks.sum() // ok.sum())  # 16223 per success`}},
 
 {t:'How big must the eval set be?',
 one:`A pass rate measured on a few hundred items is noisy. Its 95% interval is ±1.96·√(p(1−p)/n), so 200 items ${K(1)} at an 80% pass rate give about ±5.5 points, more than most real gains. To compare two versions, run both on the same items and use the paired difference ${K(2)}.`,
-fig:{c:3,r:2,n:[['set',0,.5,'Eval set','n = 200 items','on','data',1],['a',1,0,'Version A','pass / fail per item','on','model'],['b',1,1,'Version B','same items','on','model'],['d',2,.5,'Paired diff','B − A per item','on','metric',2]],
- e:[['set','a','off'],['set','b','off'],['a','d','off'],['b','d','off']]},
-num:{h:`p = 0.8, n = 200 → 80 ± 5.5 points (95% confidence interval) ${K(1)}`,calc:1},
+an:FIG.paired,
+num:{h:`200 items at an 80% pass rate: 80 ± 5.5 points ${K(1)}`,
+ f:TX`p ± 1.96 \sqrt{\frac{p (1 − p)}{n}} = 0.8 ± 1.96 \sqrt{\frac{0.8 × 0.2}{200}} = 0.8 ± 0.055`,calc:1},
 plot:{alt:'Power to detect a true gain at the 5% level vs eval set size: paired (same items, test on the items that flip) and unpaired (two separate pass rates around 80%); normal approximation',
  in:[{k:'g',l:'True gain',min:1,max:10,step:1,v:5,u:' pts'},{k:'f',l:'Items that flip',opts:[[.1,'10%'],[.2,'20%'],[.3,'30%']],v:0}],
  x:{min:50,max:20000,log:1,l:'eval items n (log scale)',t:[[100,'100'],[1000,'1k'],[10000,'10k']]},y:{min:0,max:100,l:'power %',t:[0,50,100]},
@@ -156,17 +159,16 @@ print((1.96 * se_u).round(3))   # 0.074 (unpaired)`}},
 
 {k:1,t:'Case: judge says better, users don’t',
 one:`A new prompt scores +1.2 on the LLM judge ${K(1)}, so it looks like a clear win. But after launch, thumbs-down in production go up. The one obvious difference is length: the new answers are about twice as long ${K(2)}.`,
-fig:{c:3,r:2,n:[['new',0,.5,'New prompt','answers 2× longer','on','model'],['judge',1,0,'LLM judge','score +1.2','on','model',1],['users',1,1,'Users','more thumbs-down','hot','user'],['len',2,0,'Length','explains the gain','hot','metric',2],['hum',2,1,'Human review','blind, both orders','on','data']],
- e:[['new','judge','off'],['new','users','go'],['judge','len','off'],['judge','hum','off',0,'audit']]},
+an:FIG.verbosity,
 num:{h:`Judge +1.2 ${K(1)}; at equal length the new prompt is −0.2 ${K(2)}`,il:1},
 fx:`What you see is the judge and your users disagreeing, and users win that argument. So you check the judge first: label a sample of new outputs by hand, blind, and you find its κ against humans has dropped. Next you ask what the score tracks. It grows with length ${K(1)}, and at equal length the new prompt is slightly worse, −0.2 ${K(2)}. The fix is in the judge: control for length, judge both orders and recalibrate. From then on, ship only when humans and online metrics agree.`,
 say:"If the judge and users disagree, I trust users and audit the judge: I check its agreement with fresh human labels and control for length. Here the gain was verbosity bias, so I fix the judge before I compare prompts again.",
 code:{src:`import numpy as np
 
 rng = np.random.default_rng(0)
-n = 400
+n = 4_000
 new = np.repeat([0, 1], n)           # old, new
-words = rng.normal(120, 20, 2 * n)
+words = rng.normal(140, 20, 2 * n)
 words = words * (1 + new)            # new: 2× long
 quality = rng.normal(0, 1, 2 * n)
 quality = quality - 0.2 * new        # new: worse

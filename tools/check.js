@@ -7,9 +7,9 @@ const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // load the chapters the same way the page does
 const ctx = { console, matchMedia: () => ({ matches: false }) };
 const chapters = fs.readdirSync(path.join(ROOT, 'content')).sort();
-const code = ['src/base.js', 'src/outline.js', 'src/terms.js', 'src/math.js', ...chapters.map(f => 'content/' + f)].map(read).join('\n');
-vm.runInNewContext(`(() => {\n${code}\nthis.G = { LES, MODS, TERMS_X, KIND };\n})()`, ctx);
-const { LES, MODS, TERMS_X, KIND } = ctx.G;
+const code = ['src/base.js', 'src/outline.js', 'src/terms.js', 'src/math.js', 'src/formula.js', 'src/scenes.js', 'src/figures.js', ...chapters.map(f => 'content/' + f)].map(read).join('\n');
+vm.runInNewContext(`(() => {\n${code}\nthis.G = { LES, MODS, TERMS_X, KIND, Formula };\n})()`, ctx);
+const { LES, MODS, TERMS_X, KIND, Formula } = ctx.G;
 
 const errors = [], warnings = [];
 const text = s => String(s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -20,7 +20,8 @@ const ITEM = ['area', 'line', 'bar', 'vx', 'hy', 'dot', 'cell', 'band', 'sc', 't
 function checkPage(page, where) {
   const error = m => errors.push(`${where}: ${m}`), warn = m => warnings.push(`${where}: ${m}`);
   const limit = (name, s, max) => s && text(s).length > max && warn(`${name} is ${text(s).length} characters (limit ${max})`);
-  for (const part of ['t', 'one', 'fig', 'num', 'fx']) if (!page[part]) return error(`missing ${part}`);
+  for (const part of ['t', 'one', 'num', 'fx']) if (!page[part]) return error(`missing ${part}`);
+  if (!page.fig && !page.an && !page.plot) return error('missing a figure: an, fig or plot');
   limit('title', page.t, 40);
   limit('one', page.one, 340);
   limit('fx', page.fx, page.k ? 560 : 440);
@@ -34,7 +35,9 @@ function checkPage(page, where) {
 
   // numbered parts on the left (diagram, text, plot); each needs a block in the code
   const left = new Set([...badges(page.num.h), ...badges(page.one), ...badges(page.fx)]);
-  checkFigure(page.fig, left, error, warn);
+  if (page.num.f) try { badges(Formula(page.num)).forEach(k => left.add(k)) } catch (e) { error(e.message) }
+  if (page.fig) checkFigure(page.fig, left, error, warn);
+  if (page.an) try { checkScene(page.an, left) } catch (e) { error('animation: ' + e.message) }
   if (page.plot) try { checkPlot(page.plot, left) } catch (e) { error('plot: ' + e.message) }
   if (page.code) checkCode(page.code.src, left, error, warn);
 }
@@ -61,7 +64,10 @@ function checkFigure(fig, left, error, warn) {
 // draw the plot at its start values, at both ends of every slider and at every option
 function checkPlot(plot, left) {
   if (!plot.alt) throw Error('alt text missing');
-  const inputs = plot.in || [], start = Object.fromEntries(inputs.map(x => [x.k, x.opts ? x.opts[x.v][0] : x.v]));
+  const inputs = plot.in || [], start = { ...plot.fix, ...Object.fromEntries(inputs.map(x => [x.k, x.opts ? x.opts[x.v][0] : x.v])) };
+  // a page shows at most two controls at a time
+  const always = inputs.filter(x => !x.on).length, some = inputs.filter(x => x.on).map(x => String(x.on));
+  if (always + Math.max(0, ...some.map(k => some.filter(s => s === k).length)) > 2) throw Error('more than two controls at once');
   const runs = [start, ...inputs.flatMap(x => (x.opts ? x.opts.map(o => o[0]) : [x.min, x.max]).map(v => ({ ...start, [x.k]: v })))];
   for (const values of runs) {
     for (const item of plot.d(values)) {
@@ -72,6 +78,20 @@ function checkPlot(plot, left) {
     }
     if (plot.out && /undefined|Infinity|<b>NaN|NaN<\/b>/.test(plot.out(values))) throw Error(`result line is broken at ${JSON.stringify(values)}`);
   }
+}
+
+// draw the animation at several moments, on a wide and a narrow screen, for every option
+function checkScene(scene, left) {
+  if (!scene.alt) throw Error('alt text missing');
+  if (scene.still) scene = { ...scene, end: () => 1, draw: (t, W, H) => scene.still(W, H) };
+  const inputs = scene.in || [], start = Object.fromEntries(inputs.map(x => [x.k, x.opts[x.v][0]]));
+  for (const values of [start, ...inputs.flatMap(x => x.opts.map(o => ({ ...start, [x.k]: o[0] })))])
+    for (const width of [480, 330]) for (let i = 0; i <= 20; i++) {
+      const t = scene.end(values) * i / 20, height = scene.h(width, values);
+      const svg = (scene.bg ? scene.bg(width, height, values, scene.phase(t)) : '') + scene.draw(t, width, height, values);
+      if (/="[^"]*(NaN|undefined|Infinity)|>undefined</.test(svg)) throw Error(`broken drawing at ${t} ${JSON.stringify(values)}`);
+      badges(svg).forEach(k => left.add(k));
+    }
 }
 
 function checkCode(src, left, error, warn) {

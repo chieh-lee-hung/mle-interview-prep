@@ -33,12 +33,15 @@ const chipsH=x=>(x||[]).map(c=>`<span class="chip ${c[2]}">${c[0]}: ${c[1]}</spa
 /* one screen per page on a computer: if a page is too tall, tighten it, never scroll the page */
 const FITQ=matchMedia('(min-width:1000px) and (min-height:600px)');
 function fitPage(){
- const pg=$('.page',main);if(!pg)return;terms(pg);pg.classList.remove('up2','up','d1','d2','ovf','flow');main.classList.remove('flow');$$('.fbox',pg).forEach(b=>b.style.minHeight='');if(!FITQ.matches)return;
- const pnT=()=>{const n=$('.pn',pg);return n?n.getBoundingClientRect().top:1e9};
+ const pg=$('.page',main);if(!pg)return;terms(pg);pg.classList.remove('up2','up','d1','d2','t0','t1','t2','ovf','flow');main.classList.remove('flow');$$('.fbox',pg).forEach(b=>b.style.minHeight='');
+ $$('.fe',pg).forEach(e=>{e.style.fontSize='';const k=e.clientWidth/e.scrollWidth;if(k<1)e.style.fontSize=Math.max(.7,k*.985*1.16).toFixed(3)+'em'});const pnT=()=>{const n=$('.pn',pg);return n?n.getBoundingClientRect().top:1e9};
  const spill=()=>{const t=pnT();for(const e of pg.querySelectorAll('.body *, .chd *')){if(!e.getClientRects().length)continue;if(e.getBoundingClientRect().bottom>t+1)return true}return false};
+ if(!FITQ.matches)return;
  const over=()=>pg.scrollHeight>pg.clientHeight+1||spill()||$$('.ck',pg).some(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+1)||$$('.fbox',pg).some(b=>b.offsetParent&&b.firstElementChild&&+b.firstElementChild.dataset.min>b.clientHeight+1);
- if(innerHeight>=900&&innerWidth>=1500){pg.classList.add('up2');fitCode(pg);if(!over())return;pg.classList.remove('up2')}pg.classList.add('up');fitCode(pg);if(!over())return;pg.classList.remove('up');
- if(!over())return;pg.classList.add('d1');if(!over())return;pg.classList.replace('d1','d2');if(!over())return;
+ const size=()=>{for(const c of innerHeight>=900&&innerWidth>=1500?['up2','up','','d1','d2']:['up','','d1','d2']){pg.classList.remove('up2','up','d1','d2');if(c)pg.classList.add(c);if(c[0]==='u')fitCode(pg);if(!over())return true}return false};
+ /* the text column first: the loosest spacing at which it ends above the page links */
+ const cr=$('.cgrid>.cr',pg);if(cr&&$('.code',cr))for(const c of['t0','t1','t2']){pg.classList.remove('t0','t1','t2');pg.classList.add(c);fitCode(pg);if(cr.lastElementChild.getBoundingClientRect().bottom<=pnT()-12)break}
+ if(size())return;
  /* last resort on short screens: the page scrolls as a normal document; a figure never shrinks below its minimum */
  pg.classList.replace('d2','d1');pg.classList.add('flow');main.classList.add('flow');$$('.fbox',pg).forEach(b=>{const m=b.firstElementChild&&+b.firstElementChild.dataset.min;if(m)b.style.minHeight=m+'px'})}
 
@@ -49,7 +52,7 @@ function fitCode(pg){$$('.code pre',pg).forEach(pre=>{pre.style.fontSize='';cons
  CTX.font=f0+'px '+cs.fontFamily;const cw=CTX.measureText('0'.repeat(20)).width/20/f0;
  const f=(pre.clientWidth-46)/(cw*n+1.2);if(f<f0)pre.style.fontSize=Math.max(11,Math.floor(f*4)/4)+'px'})}
 /* underline the first use of each known word on a page; hover or tap shows its meaning */
-const SKIP='pre,svg,a,button,h1,h2,label,select,.pin,.tm,.kn,.pn,.ctx,th,.il,.chips,.sbar';
+const SKIP='pre,svg,a,button,h1,h2,label,select,.pin,.actl,.pbar,.fe,dt,.tm,.kn,.pn,.ctx,th,.il,.chips,.sbar';
 function terms(pg){
  if(pg.classList.contains('rpage'))return;
  const walk=()=>document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
@@ -88,20 +91,17 @@ function tree(h){
    ===================================================================== */
 function conceptView(id,j){
  const L=LES[id],c=L.cs[j],h=`#/c/${id}/${j+1}`,n=c.num;
- const figC=`<section class="cell fc ck"><figure class="fig"><div class="fbox"><svg id="fig" role="img" aria-label="Diagram: ${esc(c.t)}"></svg></div></figure>${c.fig.pick?`<div class="fpick"><div class="ci"><span>${c.fig.pick.l}</span><span class="seg" role="group" aria-label="${esc(c.fig.pick.l)}">${c.fig.pick.opts.map((o,i)=>`<button type="button" aria-pressed="${!i}">${o[0]}</button>`).join('')}</span></div><p class="po" aria-live="polite">${c.fig.pick.out}</p></div>`:''}</section>`;
- const numC=`<section class="cell nc ck"><div class="hl">${n.h}${n.il?'<span class="il">illustrative</span>':''}${n.src?`<a class="src" href="${n.src[1]}" target="_blank" rel="noopener">${n.src[0]}</a>`:''}</div>${n.bar?sbar(n.bar):''}${c.plot?'<div class="plot" id="plot"></div>':''}</section>`;
- const fixC=`<section class="cell xc ck"><p class="prose">${c.fx}</p></section>`;
+ const figC=c.an?'<section class="cell fc ck"><figure class="fig anim" id="anim"></figure></section>':!c.fig?'':`<section class="cell fc ck"><figure class="fig"><div class="fbox"><svg id="fig" role="img" aria-label="Diagram: ${esc(c.t)}"></svg></div></figure></section>`;
+ const numC=`<section class="cell nc ck"><div class="hl">${n.h}${n.il?'<span class="il">illustrative</span>':''}${n.src?`<a class="src" href="${n.src[1]}" target="_blank" rel="noopener">${n.src[0]}</a>`:''}</div>${n.f?Formula(n):''}${c.plot?'<div class="plot" id="plot"></div>':''}</section>`;
+ const fixC=`<section class="cell xc ck"><p class="prose">${mathH(c.fx)}</p></section>`;
  const sayC=!c.say?'':`<section class="cell say ck"><h2 class="lb">In the interview</h2><q class="say">${esc(c.say)}</q></section>`;
  main.innerHTML=`<div class="page cpage${c.code?'':' solo'}">
-<header class="chd"><p class="ctx">${ctxOf(id)}${c.opt?' · <span class="tag">optional</span>':''}</p><h1>${noOf(h)}${c.t}</h1><p class="one">${c.one}</p></header>
-<div class="body cgrid${c.code?'':' nocode'}${!c.code&&!c.plot&&!n.bar?' slim':''}">${c.code?`<div class="cl">${figC}${numC}${fixC}</div><div class="cr">${codeBlock(c.code)}${sayC}</div>`:!c.plot&&!n.bar?`<div class="cf">${figC}</div><div class="cs">${numC}${fixC}${sayC}</div>`:`<div class="cf">${figC}</div><div class="cl">${numC}</div><div class="cr">${fixC}${sayC}</div>`}</div>
+<header class="chd"><p class="ctx">${ctxOf(id)}${c.opt?' · <span class="tag">optional</span>':''}</p><h1>${noOf(h)}${c.t}</h1><p class="one">${mathH(c.one)}</p></header>
+<div class="body cgrid${c.code?'':' nocode'}${!c.code&&!c.plot?' slim':''}">${c.code?`<div class="cl">${figC}${numC}${sayC}</div><div class="cr">${codeBlock(c.code)}${fixC}</div>`:!c.plot?`<div class="cf">${figC}</div><div class="cs">${numC}${fixC}${sayC}</div>`:`<div class="cf">${figC}</div><div class="cl">${numC}</div><div class="cr">${fixC}${sayC}</div>`}</div>
 ${pager(h)}</div>`;
- const F=Fig($('#fig'),c.fig),pk=c.fig.pick;
- /* buttons under a diagram: each choice changes the text in the boxes; heads = the nodes only one choice uses */
- if(pk){const bs=$$('.fpick button',main),heads=new Set(pk.opts.map(o=>o[1]&&o[1].on).filter(Boolean)),on=c.fig.n.filter(n=>n[5]==='on').map(n=>n[0]),fl=c.fig.e.filter(e=>e[2]).map(e=>`${e[0]}-${e[1]}:${e[2]}`);
-  bs.forEach((b,i)=>b.onclick=()=>{const o=pk.opts[i][1];bs.forEach(x=>x.setAttribute('aria-pressed',x===b));
-   F.set({on:on.filter(n=>!o||!heads.has(n)||n===o.on),dim:o?[...heads].filter(n=>n!==o.on):[],fl,sub:o?o.sub:{}});$('.fpick .po',main).innerHTML=o?o.out:pk.out})}
- if(c.plot)Plot($('#plot'),c.plot);
+ if(c.an)(c.an.still?Still:Anim)($('#anim'),c.an);
+ if(c.fig)Fig($('#fig'),c.fig);
+ if(c.plot)Plot($('#plot'),c.num&&c.num.il?{...c.plot,noil:1}:c.plot);
  if(c.code)bindCopy(c.code.src);
  /* point at a numbered part on either side: the matching parts light up together */
  const pg=$('.cpage',main);let lk=null;
@@ -143,8 +143,8 @@ ${o?`<div class="fb r${o.ok}" role="status"><b>${['Not this one','Partly right',
 function exampleView(k){
  const E=EX[k],h=`#/x/${k}`;
  main.innerHTML=`<div class="page xpage">
-<header class="chd"><p class="ctx">${ctxOf(3)}</p><h1>${noOf(h)}Example: ${E.t}</h1><p class="one">Practice question ${E.q}, answered with the seven steps of <a href="#/c/3/1">3.1</a>.</p></header>
-<div class="body xgrid"><table class="tbl xsteps ck"><thead><tr><th>Step</th><th>Decision</th><th>In the interview</th></tr></thead><tbody>${E.s.map((s,i)=>`<tr><td><b>${i+1}. ${FST[i][1]}</b><span class="xk">${E.sub[i]}</span></td><td>${s[0]}</td><td><q class="say">${esc(s[1])}</q></td></tr>`).join('')}</tbody></table></div>
+<header class="chd"><p class="ctx">${ctxOf(3)}</p><h1>${noOf(h)}Example: ${E.t}</h1><p class="one">${E.q?`Practice question ${E.q}, answered`:'Answered'} with the seven steps of <a href="#/c/3/1">3.1</a>. The strip is what you draw on the board.</p></header>
+<div class="body xgrid"><ol class="xflow ck">${E.flow.map(([a,b,l])=>`<li${l?' class="late"':''}><b>${a}</b><span>${b}</span></li>`).join('')}</ol><table class="tbl xsteps ck"><thead><tr><th>Step</th><th>Decision</th><th>In the interview</th></tr></thead><tbody>${E.s.map((s,i)=>`<tr><td><b>${i+1}. ${FST[i][1]}</b><span class="xk">${E.sub[i]}</span></td><td>${s[0]}</td><td><q class="say">${esc(s[1])}</q></td></tr>`).join('')}</tbody></table></div>
 ${pager(h)}</div>`;
  cur.key=arrows(h)}
 
@@ -157,9 +157,9 @@ function overviewView(n){
 ${pager(h)}</div>`}
 
 /* a timed round: draw a question, walk the seven stations, see where the time went. It keeps running while another page is open */
-const MOCK=[['Clarify',5,'Who uses it, and what should improve? How much traffic? What does an error cost?',2],['Metrics',5,'One online metric, one offline metric, and a few guardrails.',2],
+const MOCK=[['Clarify',5,'Who uses it, and what should improve? What does an error cost? End with one estimate: requests per second at the peak.',2],['Metrics',5,'One online metric, one offline metric, and a few guardrails.',2],
  ['Data',5,'What is the label, when does it arrive, and how is it biased?',3],['Features',5,'What is known at request time? What must be fresh, and what can be nightly?',4],
- ['Model',7,'A simple baseline first, then the model you would ship, and why.',4],['Serving',8,'Online or batch? Draw the request path and split the latency budget.',5],
+ ['Model',7,'A simple baseline first, then the model you would ship, and why.',4],['Serving',8,'Online or batch? Finish the request path you drew, and split the latency budget.',5],
  ['Monitoring',5,'What can drift, who gets the alert, when do you retrain or roll back?',5],['Q&A',5,'Their questions, then yours.']];
 let MK=null;
 function mockView(){
@@ -170,7 +170,7 @@ function mockView(){
  main.innerHTML=`<div class="page rpage mpage"><header class="ph"><h1>Mock design round</h1><p class="lead">Draw a question, start the clock and answer aloud. The minutes are the illustrative plan of <a href="#/c/3/1">3.1</a>.</p></header>
 <div class="body ck"><div class="mk-q"><p id="mkq"></p><button class="btn" type="button" id="mkd">Another question</button></div>
 <div class="mk-t"><b id="mkc" role="timer"></b><div class="mk-b" aria-hidden="true">${MOCK.map(m=>`<span style="flex:${m[1]}"><i></i></span>`).join('')}</div><button class="btn pri" type="button" id="mks"></button><button class="btn" type="button" id="mkn"></button><button class="btn" type="button" id="mkr">Reset</button></div>
-<table class="tbl mk"><thead><tr><th>Station</th><th>What to cover</th><th class="r">Plan</th><th class="r">Used</th></tr></thead><tbody>${MOCK.map((m,i)=>`<tr><td>${m[3]?`<a href="#/c/m1-3/${m[3]}">${i+1}. ${m[0]}</a>`:m[0]}</td><td>${m[2]}</td><td class="r">${m[1]} min</td><td class="r"></td></tr>`).join('')}</tbody></table><p class="mk-o" id="mko" aria-live="polite"></p></div>${pager(h)}</div>`;
+<table class="tbl mk"><thead><tr><th>Station</th><th>What to cover</th><th class="r">Plan</th><th class="r">Used</th></tr></thead><tbody>${MOCK.map((m,i)=>`<tr><td>${m[3]?`<a href="#/c/3/${m[3]}">${i+1}. ${m[0]}</a>`:m[0]}</td><td>${m[2]}</td><td class="r">${m[1]} min</td><td class="r"></td></tr>`).join('')}</tbody></table><p class="mk-o" id="mko" aria-live="polite"></p></div>${pager(h)}</div>`;
  const rows=$$('.mk tbody tr',main),segs=$$('.mk-b>span',main);
  /* clock only: runs every half second, and leaves the rest of the page alone */
  function tick(){bank();const tot=MK.used.reduce((a,b)=>a+b,0),c=$('#mkc');c.textContent=`${mm(tot)} / 45:00`;c.className=tot>27e5?'over':'';
@@ -191,7 +191,7 @@ function refView(r){
  if(r==='mock')return mockView();
  const h=`#/r/${r}`;let t,lead,body;
  const lab=h=>{const x=SEQ[at(h)];return x?`<a href="${h}">${x.no?`<span class="no">${x.no}</span> `:''}${x.t==='Overview'?`Ch ${x.mod.n} · ${x.mod.t}`:esc(x.t)}</a>`:''};
- if(r==='sources'){t='Sources';lead='Every external source the pages cite, with the pages that cite it. Numbers without a source are marked illustrative on their page.';
+ if(r==='sources'){t='Sources';lead='Every external source the pages cite, with the pages that cite it. All other numbers are examples or computed on the page, so do not quote them as facts.';
   const by=new Map(),add=(u,l,h)=>{if(!/^https?:/.test(u))return;const e=by.get(u)||{l,hs:[]};if(!e.hs.includes(h))e.hs.push(h);by.set(u,e)};
   SEQ.forEach(x=>{if(x.j==null)return;const c=LES[x.mod.n].cs[x.j];if(c.num&&c.num.src)add(c.num.src[1],c.num.src[0],x.h);
    for(const m of [c.one,c.fx,c.num&&c.num.h].join(' ').matchAll(/href="([^"]+)"[^>]*>([^<]+)</g))add(m[1],m[2],x.h)});
@@ -200,7 +200,7 @@ function refView(r){
   const nm=(u,l)=>NAME[u]||(/wikipedia/.test(u)?'Wikipedia: '+l.replace(/^Wikipedia: |, Wikipedia$/g,''):l);
   body=`<div class="srcs">${KIND.map(([k,re])=>{const xs=[...by].filter(([u])=>re.test(u));return xs.length?`<section><h2 class="ov-h">${k}</h2><ul>${xs.map(([u,e])=>`<li><a href="${u}" target="_blank" rel="noopener">${nm(u,e.l)}</a> <span class="mut">${e.hs.map(h=>`<a class="pg" href="${h}">${SEQ[at(h)].no}</a>`).join(', ')}</span></li>`).join('')}</ul></section>`:''}).join('')}</div>`}
  else if(r==='drills'){t='From-scratch drills';lead='Write each one from memory, then compare it with the PyTorch built-in. <a href="https://github.com/duoan/TorchCode" target="_blank" rel="noopener">TorchCode</a> has graded versions of most.';
-  body=`<table class="tbl stack qtbl"><thead><tr><th>Drill</th><th>Page</th><th>TorchCode</th></tr></thead><tbody>${DRILLS.slice().sort((a,b)=>at(`#/c/${a[1]}/${a[2]}`)-at(`#/c/${b[1]}/${b[2]}`)).map(d=>`<tr><td data-l="Drill">${d[0]}</td><td data-l="Page">${lab(`#/c/${d[1]}/${d[2]}`)}</td><td data-l="TorchCode" class="mut">${d[3]||'–'}</td></tr>`).join('')}</tbody></table>`}
+  body=`<table class="tbl stack qtbl"><thead><tr><th>Drill</th><th>Page</th><th>TorchCode</th></tr></thead><tbody>${DRILLS.slice().sort((a,b)=>at(`#/c/${a[1]}/${a[2]}`)-at(`#/c/${b[1]}/${b[2]}`)).map(d=>`<tr><td data-l="Drill">${d[0]}</td><td data-l="Page">${[[d[1],d[2]],...(d[4]||[])].map(p=>lab(`#/c/${p[0]}/${p[1]}`)).join('<br>')}</td><td data-l="TorchCode" class="mut">${d[3]||'–'}</td></tr>`).join('')}</tbody></table>`}
  else{t='14 practice questions';lead='Answer each one aloud with the seven steps of chapter 3, then compare with the page on the right.';
   body=`<table class="tbl stack qtbl"><thead><tr><th>#</th><th>Question</th><th>Compare with</th></tr></thead><tbody>${['Warm-up','Full design','Follow-up'].map(g=>`<tr class="grp"><td colspan="3">${g}</td></tr>`+QS.filter(q=>q[1]===g).map(q=>`<tr><td data-l="#">${q[0]}</td><td data-l="Question">${q[2]}</td><td data-l="Compare with">${lab(q[3])}</td></tr>`).join('')).join('')}</tbody></table>`}
  main.innerHTML=`<div class="page rpage"><header class="ph"><h1>${t}</h1>${lead?`<p class="lead">${lead}</p>`:''}</header><div class="body ck">${body}</div>${pager(h)}</div>`}

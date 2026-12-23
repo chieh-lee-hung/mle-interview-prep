@@ -1,19 +1,19 @@
 LES[5]={t:'Offline evaluation and A/B tests',
 cs:[
 {t:'A/B test design and power',
-one:`An A/B test shows the new version to a random half of users and compares one metric between the halves ${K(2)}. Before it starts, you fix the smallest effect worth detecting, the minimum detectable effect (MDE), and the MDE sets how many users you need ${K(1)}.`,
-fig:{c:3,r:3,n:[['users',0,.5,'Users','hash(user id) → arm','on','user'],['c',1,0,'Control','old ranker, 50%','on','svc'],['t',1,1,'Treatment','new ranker, 50%','on','svc'],
-  ['diff',2,.5,'Primary metric','difference, 95% CI','on','metric',2],['size',0,2,'Sample size','n per arm, from MDE','on','fn',1],['guard',2,2,'Guardrails','p99 · cancellations','on','metric']],
- e:[['users','c','go'],['users','t','go'],['c','diff','go'],['t','diff','go'],['size','users','off',0,'sets n'],['diff','guard','off',0,'same test']]},
-num:{h:`n = 2(1.96 + 0.84)²·σ²/δ² ≈ 16·σ²/δ² per arm; p = 10%, δ = +0.2 pt → 353k ${K(1)}`,calc:1},
+one:`Before an A/B test starts, you fix the smallest effect worth detecting, the minimum detectable effect (MDE), and the MDE sets how many users you need ${K(1)}. Then you show the new version to a random half of them and compare one metric between the halves ${K(2)}.`,
+an:FIG.absplit,
+num:{h:`To detect 10% → 10.2% you need 353k users per arm ${K(1)}`,
+ f:TX`n = \frac{2 (1.96 + 0.84)^{2} σ^{2}}{δ^{2}} ≈ \frac{16 σ^{2}}{δ^{2}}`,
+ w:[['σ^{2}','variance of the metric: 0.1 × 0.9 = 0.09'],['δ','smallest effect worth finding: 0.002'],['1.96, 0.84','5% significance, 80% power']],calc:1},
 plot:{alt:'Sampling distribution of the observed difference with no effect (grey) and with a true +0.2 point effect (colour), the two-sided p < 0.05 cut-offs, and the 95% CI around a +0.2 result. Conversion 10%, normal approximation.',
- in:[{k:'n',l:'Users per arm',min:20,max:1000,step:20,v:100,u:'k'}],
+ in:[{k:'n',l:'Users per arm',min:20,max:1000,step:1,v:353,u:'k'}],
  x:{min:-.8,max:1,l:'observed difference (percentage points)',t:[[-.5,'−0.5'],[0,'0'],[.2,'+0.2'],[.5,'+0.5'],[1,'+1']]},y:{hide:1},
  d:v=>{const se=100*Math.sqrt(.18/(v.n*1000)),xs=rng(-.8,1,181),top=npdf(0,0,se)*1.12;
   return[{k:'area',p:xs.map(x=>[x,npdf(x,0,se)]),c:'mut',op:.12},{k:'area',p:xs.map(x=>[x,npdf(x,.2,se)]),c:3},{k:'vx',x:1.96*se,l:'p < 0.05',c:'hot'},{k:'vx',x:-1.96*se,l:'',c:'hot'},
-   {k:'line',p:[[.2-1.96*se,top],[.2+1.96*se,top]],c:2,w:3},{k:'dot',x:.2,y:top,c:2,r:4},{k:'txt',x:.215+1.96*se,y:top,c:2,l:'95% CI',a:'start'}]},
- out:v=>{const se=100*Math.sqrt(.18/(v.n*1000)),pw=Phi(.2/se-1.96)+Phi(-.2/se-1.96);return`standard error <b>${nf(se,3)} pt</b> · power ${ok(nf(pw*100)+'%',pw>=.8)} · 80% needs ≈ 353k per arm`}},
-fx:`The unit you randomize must be the unit you analyse. If you randomize by request, one user sees both rankers, so the observations are not independent and the error bars come out too narrow. Randomize by user, and for per-search ratios get the standard error with the delta method. CUPED, which uses pre-test data, cuts the variance further. In the plot, add users per arm until power reaches 80%.`,
+   {k:'line',p:[[.2-1.96*se,top],[.2+1.96*se,top]],c:2,w:3},{k:'dot',x:.2,y:top,c:2,r:4},{k:'txt',x:.215+1.96*se,y:top,c:2,l:'95% CI',a:'start'},{k:'txt',x:-2.1*se,y:top*.42,c:'mut',l:'no effect',a:'end'},{k:'txt',x:.2+1.25*se,y:top*.42,c:3,l:'true effect +0.2',a:'start'}]},
+ out:v=>{const se=100*Math.sqrt(.18/(v.n*1000)),pw=Phi(.2/se-1.96)+Phi(-.2/se-1.96);return`standard error <b>${nf(se,3)} pt</b> · power ${ok(nf(pw*100)+'%',pw>=.795)} · 80% needs ≈ 353k per arm`}},
+fx:`The unit you randomize must be the unit you analyse. If you randomize by request, one user sees both rankers, so the observations are not independent and the error bars come out too narrow. Randomize by user, and for per-search ratios get the standard error with the delta method. CUPED, which uses pre-test data, cuts the variance further. In the plot, remove users and watch the power ${K(3)} fall below 80%.`,
 code:{src:`import numpy as np
 from math import erf, sqrt
 Phi = lambda z: 0.5 * (1 + erf(z / sqrt(2)))
@@ -40,17 +40,15 @@ rng = np.random.default_rng(0)
 # this run missed: CI [-0.0006, 0.0022] holds 0`}},
 
 {t:'Reading results: p, CI and peeking',
-one:`A test ends with a p-value: the chance of a gap at least this large if there were no real effect. It is only valid for one look at a planned end ${K(2)}. Peeking every day and stopping at the first p < 0.05 ${K(3)} turns many null results into false wins.`,
-fig:{c:3,r:3,n:[['res',0,1,'Daily results','A/A test, no effect','on','data',1],['peek',1,0,'Peek daily','stop at first p < 0.05','hot','fn',3],['fp',2,0,'False wins','19% with 10 looks','hot','metric'],
-  ['plan',1,1,'Fixed horizon','one look at the end','on','fn',2],['ok5',2,1,'False wins','5%, as planned','on','metric'],['many',1,2,'20 metrics','each tested at 5%','hot','metric',4],['any',2,2,'Any false win','64% if independent','hot','metric']],
- e:[['res','peek','slow'],['peek','fp','slow'],['res','plan','off'],['plan','ok5','off'],['res','many','slow'],['many','any','slow']]},
-num:{h:`10 looks, stop at the first p < 0.05 → 19% false wins, not 5% (simulated ${K(3)})`,il:1},
-plot:{alt:'Chance of at least one false win in an A/A test: when peeking k times (simulated, equal batches) and when testing k independent metrics (1 − 0.95^k)',
+one:`A test ends with a p-value: the chance of a gap at least this large if there were no real effect. It is only valid for one look at a planned end ${K(2)}. Peeking every day and stopping at the first p < 0.05 ${K(3)} turns many null results into false alarms.`,
+an:FIG.peek,
+num:{h:`10 looks, stop at the first p < 0.05 → 19% false alarms, not 5% ${K(3)}`,calc:1},
+plot:{alt:'Chance of at least one false alarm in an A/A test: when peeking k times (simulated, equal batches) and when testing k independent metrics (1 − 0.95^k)',
  x:{min:1,max:20,l:'number of looks, or of metrics',t:[1,5,10,15,20]},y:{min:0,max:70,l:'% false',t:[0,20,40,60]},
  d:()=>{const PK=[5,8.3,10.7,12.6,14.1,15.4,16.5,17.6,18.5,19.3,20.1,20.7,21.4,21.9,22.5,23,23.5,23.9,24.3,24.7],M=k=>100*(1-.95**k),ks=rng(1,20,20);
   return[{k:'hy',y:5,l:'planned 5%',c:'mut'},{k:'line',p:ks.map(k=>[k,PK[k-1]]),c:3,l:'peeking'},{k:'line',p:ks.map(k=>[k,M(k)]),c:4,l:'k metrics'},{k:'dot',x:10,y:19.3,c:3},{k:'dot',x:10,y:M(10),c:4}]},
- out:()=>`10 looks: <b>19%</b> false wins; 10 metrics: <b>40%</b>; 20: 25% and 64%. Bonferroni tests each of k metrics at 0.05 / k`},
-fx:`Checking the dashboard daily and stopping at the first significant day is an easy way to fool yourself: with 10 looks the false-win rate is about 19%, not 5%. So fix the sample size up front, or use a sequential test built for repeated looks. Testing many metrics does the same ${K(4)}, so name one primary metric and use Bonferroni for the rest.`,
+ out:()=>`10 looks: <b>19%</b> false alarms; 10 independent metrics: <b>40%</b>; 20: 25% and 64%. Bonferroni tests each of k metrics at 0.05 / k`},
+fx:`So fix the sample size up front, or use a sequential test built for repeated looks. Testing many metrics does the same harm ${K(4)}, so name one primary metric. Read the 95% confidence interval too, because it shows the size of the effect. The run in 5.1 gave +0.08 points, interval −0.06 to +0.22. It holds 0, so it is not significant; it also holds the planned +0.2, so it does not prove there is no effect.`,
 code:{src:`import numpy as np
 
 rng = np.random.default_rng(0)
@@ -65,24 +63,22 @@ sims, looks = 20_000, 10
 2|print((np.abs(z[:, -1]) > 1.96).mean())  # 0.0494
 3|# peek daily: stop at the first p < 0.05
 3|print((np.abs(z) > 1.96).any(1).mean())  # 0.1942
-4|# 20 metrics: chance of any false win
+4|# 20 metrics: chance of any false alarm
 4|m = 20                         # metrics, no effect
 4|print(round(1 - 0.95 ** m, 2))  # 0.64
 4|print(0.05 / m)               # 0.0025 per metric`}},
 
 {t:'SRM, novelty and network effects',
 one:`A broken test gives a confident wrong answer. So before reading the result, check three things: that the arm sizes match the plan ${K(1)}, that the lift is stable from day to day ${K(2)}, and that the two arms do not affect each other.`,
-fig:{c:2,r:3,n:[['srm',0,0,'Split 50.6/49.4','planned 50 / 50','hot','metric'],['chi',1,0,'Chi-square check','p < 0.001 → find bug','on','fn',1],
-  ['nov',0,1,'Novelty','lift fades','hot','metric'],['day',1,1,'Lift per day','run ≥ 2 full weeks','on','fn',2],
-  ['net',0,2,'Network effects','arms share drivers','hot','user'],['clu',1,2,'Cluster split','by city, or switchback','on','fn']],
- e:[['srm','chi','off'],['nov','day','off'],['net','clu','off']]},
-num:{h:`χ² = Σ (observed − expected)² / expected; 50,600 vs 49,400 → 14.4, p = 0.00015 ${K(1)}`,calc:1},
+an:FIG.checks,
+num:{h:`50,600 vs 49,400 users in a 50/50 test: p = 0.00015, so stop ${K(1)}`,
+ f:TX`χ^{2} = \sum \frac{(observed − expected)^{2}}{expected} = \frac{600^{2}}{50,000} + \frac{600^{2}}{50,000} = 14.4`,calc:1},
 plot:{alt:'Chi-square statistic of the arm sizes against the observed treatment share, for a planned 50/50 split; the red line is p = 0.001',
  in:[{k:'s',l:'Treatment share',min:49,max:51,step:.1,v:49.4,u:'%',dp:1},{k:'n',l:'Users',opts:[[1e4,'10k'],[1e5,'100k'],[1e6,'1M']],v:1}],
  x:{min:49,max:51,l:'treatment share of users (%)',t:[49,49.5,50,50.5,51],f:v=>nf(v,1)},y:{min:0,max:30,l:'χ²',t:[0,10,20,30]},
  d:v=>{const c=s=>Math.min(40,4*v.n*(s/100-.5)**2);return[{k:'line',p:rng(49,51,201).map(s=>[s,c(s)]),c:1},{k:'hy',y:10.83,l:'p = 0.001',c:'hot'},{k:'dot',x:v.s,y:c(v.s),c:1}]},
- out:v=>{const c=4*v.n*(v.s/100-.5)**2,p=1-erf(Math.sqrt(c/2));return`χ² = <b>${nf(c,1)}</b> · p = <b>${p<1e-4?'< 0.0001':nf(p,4)}</b> → ${ok(p<.001?'SRM: stop and debug':'split looks fine',p>=.001)}`}},
-fx:`A sample ratio mismatch (SRM) means something removed users unevenly, for example bots filtered in one arm only, or a crash on the new page before users are counted. Then the arms are no longer comparable, whatever the metrics say. So run the SRM check first, and if p < 0.001, ignore the metrics and debug the split. In the plot, a 49.4% share passes at 10k users but fails at 100k.`,
+ out:v=>{const c=4*v.n*(v.s/100-.5)**2,p=1-erf(Math.sqrt(c/2));return`χ² = <b>${nf(c,1)}</b> · p = <b>${p<1e-5?'< 0.00001':nf(p,5)}</b> → ${ok(p<.001?'SRM: stop and debug':'split looks fine',p>=.001)}`}},
+fx:`A sample ratio mismatch (SRM) means something removed users unevenly, for example bots filtered in one arm only. So run the SRM check first, and if p < 0.001, ignore the metrics and debug the split. Arms can also share something, such as drivers or stock; then randomize whole cities, which costs power, because you have 50 cities and not 100,000 users. In the plot, a 49.4% share passes at 10k users but fails at 100k.`,
 code:{src:`import numpy as np
 from math import erfc, sqrt
 
@@ -102,21 +98,11 @@ days = np.arange(14)
 2|print(daily[:7].mean().round(1),   # week 1: 1.9
 2|      daily[7:].mean().round(1))   # week 2: 0.5`}},
 
-{t:'Offline gain, flat A/B test',
-one:`A ranker that wins offline can be flat online. The offline score is computed on click logs that the old ranker created ${K(1)}, so items it never showed have no clicks at all. This is logging bias, and past launches show how much offline gain survives.`,
-fig:{c:3,r:2,g:[['Offline · past logs',0,0,2,0],['Online · live users',0,1,2,1]],
- n:[['old',0,0,'Old ranker','chose what was shown','on','model'],['logs',1,0,'Click logs','labels only if shown','hot','data',1],['off',2,0,'Offline metric','NDCG@10 on logs','on','metric',2],
-  ['new',0,1,'New ranker','scored on the logs','on','model'],['ab',1,1,'Online metric','orders per search','on','metric',3],['biz',2,1,'Business metric','revenue, retention','on','metric']],
- e:[['old','logs','off'],['logs','off','off'],['new','off','off'],['new','ab','go',0,'A/B test'],['ab','biz','off',0,'weeks later']]},
-num:{h:'Past launches: online lift ≈ 0.23 × offline gain; +3% → +0.7%, below the 1% MDE (5.1)',il:1},
-plot:{alt:'Offline NDCG gain vs online lift for 8 past launches (illustrative) and the fitted line; the red line is the MDE at 80% power for the chosen users per arm (10% conversion), so power = Φ(2.8·lift / MDE − 1.96)',
- in:[{k:'g',l:'Offline gain',min:.5,max:5,step:.5,v:3,u:'%',dp:1},{k:'n',l:'Users per arm',opts:[[1.4,'1.4M'],[2.8,'2.8M'],[5.6,'5.6M']],v:0}],
- x:{min:0,max:5,l:'offline NDCG@10 gain (%)',t:[0,1,2,3,4,5]},y:{min:-.5,max:2,l:'online %',t:[0,1,2],f:v=>nf(v,1)},
- d:v=>{const X=[.5,1,1.5,2,2.5,3.5,4,4.5],Y=[.3,-.1,.6,.2,.9,.5,1.4,.8],mx=X.reduce((a,b)=>a+b)/8,my=Y.reduce((a,b)=>a+b)/8,mde=2800*Math.sqrt(.18/(v.n*1e6));
-  let sxy=0,sxx=0;X.forEach((x,i)=>{sxy+=(x-mx)*(Y[i]-my);sxx+=(x-mx)**2});const b=sxy/sxx,a=my-b*mx;
-  return[...X.map((x,i)=>({k:'dot',x,y:Y[i],c:'mut',r:4})),{k:'line',p:[[0,a],[5,a+5*b]],c:'ac',l:'fit'},{k:'hy',y:mde,l:`MDE ${nf(mde,2)}%`,c:'hot'},{k:'dot',x:v.g,y:a+b*v.g,c:'ac',r:6,l:'new ranker',la:'l'}]},
- out:v=>{const p=.0223+.2268*v.g,mde=2800*Math.sqrt(.18/(v.n*1e6)),pw=Phi(2.8*p/mde-1.96);return`expected online lift <b>+${nf(p,2)}%</b> vs MDE <b>${nf(mde,2)}%</b> at ${nf(v.n,1)}M users per arm: the test shows it ${ok(nf(pw*100)+'% of the time',pw>=.8)}`}},
-fx:`Logging bias rewards imitation. A near-copy of the old ranker scores well on its logs, while a truly better ranker that surfaces new items can look worse offline ${K(2)}. So fit offline gain against online lift ${K(3)} on past A/B tests to know what to expect, and log some randomized results so future offline scores are less biased. In the plot, check whether the expected lift clears the MDE.`,
+{t:'Logging bias: the wrong one wins offline',
+one:`An offline score can put two rankers in the wrong order. It is computed on click logs that the old ranker created ${K(1)}, so items it never showed have no clicks at all. This is logging bias, and it hides the gain of a ranker that finds new items.`,
+an:FIG.logbias,
+num:{h:`Precision@10 on the logs: 0.226 for a near-copy, 0.179 for the better ranker`,calc:1},
+fx:`Logging bias rewards imitation. A near-copy of the old ranker scores well on its logs, while a truly better ranker that surfaces new items can look worse offline ${K(2)}. Only the truth ${K(3)}, in practice an A/B test, shows which one wins. So compare offline gains with the online lift of past launches to know what to expect (5.6), and log some randomized results, so that later offline scores are less biased.`,
 code:{src:`import numpy as np
 
 rng = np.random.default_rng(0)
@@ -142,11 +128,9 @@ def p_at_10(score, lab):        # precision@10, ch 18
 # copy:   0.226 0.247
 # better: 0.179 0.359`}},
 
-{t:'Interleaving and offline replay',opt:1,
-one:`An A/B test needs many users to see small changes. Interleaving usually needs far fewer: it merges two rankers into one result list ${K(1)} and lets each user's clicks pick the winner ${K(2)}. Replay with inverse propensity scoring (IPS) goes further and reweights old logs, with no live traffic.`,
-fig:{c:3,r:3,n:[['a',0,0,'Ranker A','its own top 10','on','model'],['b',0,1,'Ranker B','its own top 10','on','model'],['mix',1,.5,'Team draft','one merged list','on','fn',1],['clk',2,.5,'User clicks','credit the ranker','on','user',2],
-  ['log',0,2,'Logged results','and chance each shown','on','data'],['ips',1,2,'Replay (IPS)','reweight each click','on','fn'],['est',2,2,'Estimate','no live traffic','on','metric']],
- e:[['a','mix','go'],['b','mix','go'],['mix','clk','go'],['log','ips','off'],['ips','est','off']]},
+{t:'Interleaving: compare rankers faster',opt:1,
+one:`An A/B test needs many users to see small changes. Interleaving usually needs far fewer: it merges two rankers into one result list ${K(1)} and lets each user's clicks pick the winner ${K(2)}. Replay with inverse propensity scoring (IPS) needs no live traffic: it reweights old logs that recorded how likely each item was to be shown.`,
+an:FIG.draft,
 num:{h:`Winner: the ranker whose items get more clicks per query; test its win share vs 50% ${K(3)}`,calc:1},
 fx:`Interleaving tells you which ranker users prefer, not how orders or revenue would change, because both rankers share the same page. So use it to screen many candidate rankers cheaply, and confirm the winner in a proper A/B test on the business metric. The test itself is simple: per query, count whose items got more clicks, then test the win share against 50% ${K(3)}.`,
 code:{src:`import numpy as np
@@ -175,13 +159,11 @@ for _ in range(1000):
 3|print(n, round(w, 2), round(z, 1))  # 671 0.57 3.5`}},
 
 {k:1,t:'Case: +3% NDCG offline, flat A/B test',
-one:`The new ranker gains 3% NDCG@10 offline, but orders per search stay flat in the A/B test. Two explanations fit: the test was too weak to see a small real gain, or the offline gain was never real. The work is telling them apart.`,
-fig:{c:3,r:2,n:[['off',0,0,'Offline','NDCG@10 +3%','on','metric'],['ab',1,0,'A/B test','orders flat','hot','metric'],['trust',2,0,'Trust check','SRM · guardrails','on','fn'],
-  ['pow',0,1,'Power','MDE 1.0% relative','on','fn',1],['fit',1,1,'Offline → online','past: +0.7% expected','on','metric',2],['gap',2,1,'Proxy gap','logs · clicks ≠ orders','on','data']],
- e:[['off','ab','off'],['ab','trust','off'],['ab','pow','off'],['ab','fit','off'],['ab','gap','off']]},
-num:{h:`If the true lift is +0.7% and the MDE 1.0%, the test had a 50% chance to see it ${K(3)}`,il:1},
-fx:`First check that the test can be trusted: no SRM, the guardrail metrics pass, and it ran 14 full days. Then check power. The test could detect a 1.0% relative lift ${K(1)}, but 8 past launches (r = 0.71) predict only about +0.7% from a 3% offline gain ${K(2)}, so the test had about a coin-flip chance of seeing it ${K(3)}. Flat here means underpowered, not no effect. Next, interleave; if B wins, add CUPED or run the test twice as long.`,
-say:"Flat doesn't mean no effect. SRM and the guardrails pass, and past launches predict about +0.7% against a 1% MDE, so the test was underpowered. I'd interleave next, then add CUPED or run it twice as long.",
+one:`The new ranker gains 3% NDCG@10 offline, but the share of users who order stays flat in the A/B test. Two explanations fit: the test was too weak to see a small real gain, or the offline gain was never real. The work is telling them apart.`,
+an:FIG.power,
+num:{h:`If the true lift is +0.7% and the MDE is 1.0%, the test had a 50% chance to see it ${K(3)}`,il:1},
+fx:`First check that the test can be trusted: no SRM, the guardrail metrics pass, and it ran 14 full days. Then check power. The test could detect a 1.0% relative lift ${K(1)}, but 8 past launches (r = 0.71) predict only about +0.7% from a 3% offline gain ${K(2)}, so the test had about a coin-flip chance of seeing it ${K(3)}. The flat result is inconclusive: its interval holds both 0 and +0.7%. Next, interleave; if the new ranker wins, add CUPED or get twice the users.`,
+say:"Flat doesn't mean no effect. SRM and the guardrails pass, and past launches predict about +0.7% against a 1% MDE, so this test can't tell the two apart. I'd interleave next, then add CUPED or get twice the users.",
 code:{src:`import numpy as np
 from math import erf, sqrt
 

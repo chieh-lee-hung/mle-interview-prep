@@ -5,8 +5,7 @@ LES[15]={t:'Forecasting and pricing',
 cs:[
 {t:'Forecasting: baselines and backtests',
 one:`A forecast is only useful if it beats a simple rule, such as the last value or the seasonal naive ${K(1)}, the same weekday last week. Once you have that baseline, try boosted trees ${K(4)} on lag features ${K(2)}. Score both the way production will use them, with a backtest ${K(3)} at the real horizon.`,
-fig:{c:3,r:2,n:[['h',0,.5,'Daily sales','2 years','on','data'],['nv',1,0,'Seasonal naive','same weekday, last wk','on','fn',1],['ft',1,1,'Lag features','lags, weekday, holiday','on','fn',2],['gb',2,1,'Boosted trees','GBDT on the features','on','model',4],['bt',2,0,'Backtest','MAE per origin','on','metric',3]],
- e:[['h','nv','off'],['h','ft','off'],['ft','gb','off'],['nv','bt','off'],['gb','bt','off']]},
+an:FIG.backtest,
 num:{h:`Forecast horizon 14 days, simulated: backtest MAE ${K(1)} naive 2.83 vs ${K(4)} boosted 2.33`,il:1},
 plot:{alt:'Simulated daily sales with a weekly pattern, a drifting level and noise (the code on the right). One forecast origin; forecasts and backtest MAE computed by that code for each horizon',in:[{k:'h',l:'Horizon',opts:[[7,'7 days'],[14,'14 days'],[21,'21 days'],[28,'28 days']],v:1}],
  x:{min:-28,max:28,l:'day (0 = forecast origin)',t:[-28,-14,-7,0,7,14,21,28]},y:{min:38,max:60,l:'sales',t:[40,45,50,55,60]},
@@ -43,9 +42,10 @@ for k, v in res.items():
 
 {t:'Quantile forecasts and pinball loss',opt:1,
 one:`For stock and capacity, the question is not the average day but how much covers, say, 90% of days. So you forecast that quantile directly ${K(2)}, training with pinball loss ${K(1)}, whose minimum sits exactly at the quantile you ask for.`,
-fig:{c:3,r:2,n:[['x',0,.5,'Features','lags, calendar','on','data'],['mn',1,0,'Mean model','squared error','','model'],['q9',1,1,'Model q = 0.9','pinball loss','on','model',2],['s1',2,0,'Stock = mean','short on 48% of days','hot','metric'],['s9',2,1,'Stock = q 0.9','short on 9% of days','on','metric',3]],
- e:[['x','mn','off'],['x','q9','off'],['mn','s1','off'],['q9','s9','off']]},
-num:{h:`${K(1)} L_q(y, ŷ) = max(q·(y − ŷ), (q − 1)·(y − ŷ)); its minimum is the q-quantile`,calc:1},
+an:FIG.stock,
+num:{h:`To cover 90% of days, count a unit short 9 times as much as a unit over`,
+ f:TX`\k1{L_{q}} = max(q (y − \hat{y}), (q − 1) (y − \hat{y}))`,
+ w:[['q','the quantile you want: 0.9'],[TX`y, \hat{y}`,'actual value, forecast']],calc:1},
 plot:{alt:'Demand Normal(100, σ), illustrative. Expected cost per day of each stock level ŷ when a unit short costs the slider value and a unit left over costs €1; this is the pinball loss for q = short ÷ (short + over), scaled, so the minimum sits at the q-quantile',in:[{k:'cs',l:'Cost of a unit short',min:1,max:20,step:1,v:9,f:r=>'€'+r},{k:'sg',l:'Demand spread σ',opts:[[10,'10'],[20,'20'],[40,'40']],v:1}],
  x:{min:40,max:200,l:'stock ŷ (units)',t:[40,80,120,160,200]},y:{min:0,max:300,l:'€ per day',t:[0,150,300]},
  d:v=>{const N=C15N(v.cs,v.sg);return[{k:'line',p:rng(40,200,81).map(f=>[f,N.L(f)]),c:1},{k:'vx',x:100,l:'mean',c:'mut'},{k:'vx',x:N.s,l:'q-quantile',c:2},{k:'dot',x:100,y:N.L(100),c:'mut'},{k:'dot',x:N.s,y:N.L(N.s),c:2}]},
@@ -78,14 +78,15 @@ yt = y[te]
 
 {t:'Pricing: price changes what you see',opt:1,
 one:`To set a price you need the elasticity ε, the % change in demand for a 1% change in price. Past prices ${K(1)} can mislead: if prices went up on busy days, high prices and high demand show up together. A random price test ${K(2)} breaks that link.`,
-fig:{c:3,r:2,n:[['r',0,0,'Price test','random price per day','on','fn',2],['b',1.5,0,'Busy day','not in the data','hot','data'],['p',0,1,'Price','past: high when busy','on','data',1],['d',2,1,'Demand','what you observe','on','metric']],
- e:[['r','p','go',0,'coin flip'],['b','p','cut',0,'cut by the test'],['b','d','slow',0,'raises demand'],['p','d','go',0,'true ε = −1.5']]},
-num:{h:'Constant ε < −1, unit cost c: best price p = c·ε / (1 + ε); ε = −1.5 → 3c',calc:1},
+an:FIG.busyprice,
+num:{h:`Past data say +0.28, the price test −1.42; the truth is −1.5. Best price at −1.5: 3 × cost`,
+ f:TX`p_{best} = \frac{c ε}{1 + ε} = \frac{−1.5 c}{−0.5} = 3 c`,
+ w:[['c','unit cost'],['ε','elasticity: constant and below −1']],calc:1},
 plot:{alt:'Simulated days (deterministic pseudo-random): half are busy, with +0.7 log demand. Price rises on busy days by the chosen amount; other price moves are random (std ±5–20%). True elasticity −1.5; the line is a least-squares fit of log demand on log price. A lift of 0% is the same as a random price test; more random moves dilute the bias',in:[{k:'g',l:'Busy-day price lift',min:0,max:.5,step:.05,v:.2,f:r=>'+'+Math.round((Math.exp(r)-1)*100)+'%'},{k:'n',l:'Other price moves',opts:[[.1,'±5%'],[.2,'±10%'],[.4,'±20%']],v:1}],
  x:{min:6,max:30,log:1,l:'price (log scale)',t:[6,10,20,30]},y:{min:30,max:600,log:1,l:'demand (log scale)',t:[[50,'50'],[100,'100'],[400,'400']]},
  d:v=>{const P=[],u=i=>hash01(i)+hash01(i+3001)+hash01(i+6007)-1.5;for(let i=0;i<150;i++){const b=hash01(i+9011)<.5?1:0,lp=Math.log(10)+v.g*b+v.n*u(i),ld=Math.log(100)-1.5*(lp-Math.log(10))+.7*b+.4*u(i+12007);P.push([lp,ld,b])}
   const mx=P.reduce((s,q)=>s+q[0],0)/150,my=P.reduce((s,q)=>s+q[1],0)/150,sl=P.reduce((s,q)=>s+(q[0]-mx)*(q[1]-my),0)/P.reduce((s,q)=>s+(q[0]-mx)**2,0),E=Math.exp;
-  return[...P.map(q=>({k:'dot',x:E(q[0]),y:E(q[1]),c:q[2]?'hot':'mut',r:2})),{k:'line',p:[6.5,28].map(x=>[x,100*(x/10)**-1.5]),c:'mut',dash:1,l:'true ε'},{k:'line',p:[6.5,28].map(x=>[x,E(my+sl*(Math.log(x)-mx))]),c:1,l:'naive fit'}]},
+  return[...P.map(q=>({k:'dot',x:E(q[0]),y:E(q[1]),c:q[2]?'ac':'mut',r:2})),{k:'line',p:[6.5,28].map(x=>[x,100*(x/10)**-1.5]),c:'mut',dash:1,l:'true ε'},{k:'line',p:[6.5,28].map(x=>[x,E(my+sl*(Math.log(x)-mx))]),c:'hot',l:'naive fit'},{k:'txt',x:14.5,y:330,l:'busy days',a:'start',c:'ac'},{k:'txt',x:8,y:52,l:'quiet days',a:'end',c:'mut'}]},
  out:v=>{const P=[],u=i=>hash01(i)+hash01(i+3001)+hash01(i+6007)-1.5;for(let i=0;i<150;i++){const b=hash01(i+9011)<.5?1:0,lp=Math.log(10)+v.g*b+v.n*u(i),ld=Math.log(100)-1.5*(lp-Math.log(10))+.7*b+.4*u(i+12007);P.push([lp,ld])}
   const mx=P.reduce((s,q)=>s+q[0],0)/150,my=P.reduce((s,q)=>s+q[1],0)/150,sl=P.reduce((s,q)=>s+(q[0]-mx)*(q[1]-my),0)/P.reduce((s,q)=>s+(q[0]-mx)**2,0);return`Naive elasticity <b>${sl>0?'+':''}${nf(sl,2)}</b> vs true <b>−1.5</b> → ${ok(Math.abs(sl+1.5)<.3?'close':'biased',Math.abs(sl+1.5)<.3)}`}},
 fx:`In past data, busy days come with both high prices and high demand, so a regression of demand on price can even show demand rising with price. In the code the naive fit gives +0.28 instead of −1.5. Randomize prices in a test ${K(2)}, or use price changes that were not driven by demand, and fit on those. In the plot, set the busy-day lift to 0% and the naive fit moves back to the true line.`,

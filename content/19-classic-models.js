@@ -30,10 +30,10 @@ LES[19]={t:'Classic models and scikit-learn',
 cs:[
 {t:'Linear and logistic regression',
 one:`Linear and logistic regression both start from a weighted sum z = w·x + b ${K(1)}. Linear regression outputs z and is fit on squared error. Logistic regression passes z through a sigmoid to get P(y = 1), and is fit on log-loss ${K(2)}.`,
-fig:{c:3,r:2,n:[['x',0,0,'Features x','one row','on','data'],['z',1,0,'Score z','w·x + b','on','fn',1],['p',2,0,'P(y = 1)','σ(z)','on','data',1],['y',1,1,'Label y','0 or 1','','data'],['loss',2,1,'Log-loss','gradient: p − y','on','metric',2]],
- e:[['x','z','go'],['z','p','go'],['p','loss','go'],['y','loss','go']]},
-num:{h:`Weight w: each +1 in x multiplies the odds p/(1 − p) by eʷ; sklearn gives the same w ${K(3)}`,calc:1},
-plot:{alt:'Logistic regression on one feature: x ~ N(−1.5, 1) for class 0 and N(+1.5, 1) for class 1, n training rows (dots), illustrative. Dashed: the true P(y = 1 | x) = σ(3x); colour: the fit with regularization C (scikit-learn form: larger C, weaker penalty).',in:[{k:'lc',l:'C',min:-3,max:4,step:.5,v:0,f:r=>r<0?nf(10**r,3):nf(10**r)},{k:'n',l:'Training rows',opts:[[10,'10'],[30,'30'],[1000,'1,000']],v:0}],
+num:{h:`A weight of 0.7 doubles the odds for each +1 in x`,
+ f:TX`\frac{p}{1 − p} = e^{w * x + b}`,
+ w:[['p','P(y = 1)'],['w',`+1 in x multiplies the odds by e^w; sklearn gives the same w ${K(3)}`]],calc:1},
+plot:{alt:'Logistic regression on one feature: x ~ N(−1.5, 1) for class 0 and N(+1.5, 1) for class 1, n training rows (dots), illustrative. Dashed: the true P(y = 1 | x) = σ(3x); colour: the fit with regularization C (scikit-learn form: larger C, weaker penalty).',in:[{k:'lc',l:'C = 1 / penalty',min:-3,max:4,step:.5,v:0,f:r=>r<0?nf(10**r,3):nf(10**r)},{k:'n',l:'Training rows',opts:[[10,'10'],[30,'30'],[1000,'1,000']],v:0}],
  x:{min:-5,max:5,l:'feature x',t:[-4,-2,0,2,4]},y:{min:0,max:1,l:'P(y = 1)',t:[0,.5,1]},
  d:v=>{const F=C19L.fit(v.n,v.lc),G=rng(-5,5,161),s=z=>1/(1+Math.exp(-z)),R=C19L.data()[v.n],r=v.n>100?2:3.5;return[{k:'sc',p:R.filter(q=>q[1]).map(([x,,u])=>[x,.96-.07*u]),c:'ac',r},{k:'sc',p:R.filter(q=>!q[1]).map(([x,,u])=>[x,.04+.07*u]),c:'mut',r},
   {k:'line',p:G.map(x=>[x,s(3*x)]),c:'mut',dash:1},{k:'txt',x:.6,y:.12,l:'dashed: true',a:'start',c:'mut'},{k:'line',p:G.map(x=>[x,s(F.w*x+F.b)]),c:3,w:2.4,l:'fit'}]},
@@ -55,18 +55,19 @@ for _ in range(3000):
 2|    w -= 0.5 * (X.T @ g + w) / len(y)  # + w: L2, C=1
 2|    b -= 0.5 * g.mean()
 
-3|# sklearn gives the same w
-3|m = LogisticRegression().fit(X, y)  # L2 by default
+3|# sklearn (L2 by default) gives the same w
+3|m = LogisticRegression().fit(X, y)
 print(w.round(2))          # [-0.32  0.31  1.35]
 3|print(m.coef_.round(2))   # [[-0.32  0.31  1.35]]
 print(np.exp(w[2]).round(2))   # 3.86: odds × per +1`}},
 
 {t:'Decision trees',
 one:`A decision tree predicts by asking yes/no questions, such as tenure < 6? At each step it tries every feature and threshold and keeps the split that makes both halves purest, which means the lowest Gini impurity ${K(1)}. Then it repeats on each half.`,
-fig:{c:3,r:3,n:[['root',1,0,'tenure < 6?','Gini 0.48','on','fn',1],['l',0,1,'Yes','Gini 0.30','on','data'],['r',2,1,'No','Gini 0.18','on','data'],['ll',0,2,'Leaf','churn 0.82','on','metric'],['rr',2,2,'Deeper splits','fit the noise','hot','fn',2]],
- e:[['root','l','go'],['root','r','go'],['l','ll','go'],['r','rr','slow',0,'depth 15']]},
-num:{h:`Gini = 1 − Σ p²: a 50/50 node → 0.5, a pure node → 0 ${K(1)}`,calc:1},
-plot:{alt:'Train and validation accuracy of one tree by max depth: real scikit-learn runs of the code (1,000 rows, 300 for validation) for each min_samples_leaf and label-noise share. Thin grey: validation with leaf 1.',in:[{k:'l',l:'min_samples_leaf',opts:[[1,'1'],[5,'5'],[20,'20']],v:0},{k:'f',l:'Flipped labels',opts:[[0,'0%'],[.2,'20%']],v:1}],
+an:FIG.ginisplit,
+num:{h:`A 50/50 node scores 0.5, a pure node 0; the best split lowers it most ${K(1)}`,
+ f:TX`Gini = 1 − \sum_{c} p_{c}^{2}`,
+ w:[['p_{c}','share of class c in the node']],calc:1},
+plot:{alt:'Train and validation accuracy of one tree by max depth: real scikit-learn runs of the code (1,000 rows, 300 for validation) for each min_samples_leaf and share of rows that get a random label. Thin grey: validation with leaf 1.',in:[{k:'l',l:'min_samples_leaf',opts:[[1,'1'],[5,'5'],[20,'20']],v:0},{k:'f',l:'Random labels',opts:[[0,'0%'],[.2,'20%']],v:1}],
  x:{min:1,max:15,l:'max depth',t:[1,5,10,15]},y:{min:.6,max:1,l:'accuracy',t:[.6,.8,1]},
  d:v=>{const[T,V]=C19D.tree[v.f+'_'+v.l],B=C19D.tree[v.f+'_1'][1],P=a=>a.map((y,i)=>[i+1,y]),b=V.indexOf(Math.max(...V))+1,o=[];
   if(v.l>1)o.push({k:'line',p:P(B),c:'mut',w:1.2,l:'leaf 1'});return o.concat([{k:'line',p:P(T),c:'mut',dash:1,l:'train'},{k:'line',p:P(V),c:2,w:2.4,l:'validation'},{k:'vx',x:b,c:2,l:'best depth'}])},
@@ -96,11 +97,12 @@ Xt, Xv, yt, yv = train_test_split(X, y, test_size=0.3,
 # 2 0.699 0.62 · 9 0.943 0.793 · 15 0.999 0.74`}},
 
 {t:'Gradient boosting vs random forest',
-one:`One tree is unstable, so practical models combine many. A random forest averages deep trees grown on resampled rows. Gradient boosting starts from the mean ${K(1)} and adds small trees one by one, each fitting the errors left so far ${K(2)}, scaled by a learning rate η ${K(3)}.`,
-fig:{c:3,r:2,g:[['Boosting · in sequence',0,0,2,0],['Random forest · in parallel',0,1,2,1]],n:[['f0',0,0,'Start','mean of y','on','fn',1],['t1',1,0,'Tree 1','fits residual','on','model',2],['tn',2,0,'Tree 100','fits what is left','on','model',3],['b1',0,1,'Bootstrap 1','rows resampled','','data'],['bt',1,1,'Deep trees','random features/split','','model'],['avg',2,1,'Average','lower variance','','metric']],
- e:[['f0','t1','off'],['t1','tn','off',0,'+ η·tree'],['b1','bt','off'],['bt','avg','off']]},
-num:{h:`Squared loss: each tree fits the residual (y − F) ${K(2)}; F ← F + η·tree. Other losses: −∂L/∂F`,calc:1},
-plot:{alt:'Gradient boosting on the code’s make_friedman1 data: real scikit-learn runs, 300 trees, for each learning rate η and max_depth. Dashed: train; colour: validation; blue dashed: a random forest of 300 deep trees.',in:[{k:'lr',l:'Learning rate η',opts:[[.02,'0.02'],[.05,'0.05'],[.1,'0.1'],[.2,'0.2'],[.5,'0.5']],v:1},{k:'d',l:'max_depth',opts:[[1,'1'],[3,'3'],[6,'6']],v:1}],
+one:`One tree is unstable, so practical models combine many. A random forest averages deep trees, each grown on resampled rows and random features. Gradient boosting starts from the mean ${K(1)} and adds small trees one by one, each fitting the errors left so far ${K(2)}, scaled by a learning rate η ${K(3)}.`,
+an:FIG.boostwalk,
+num:{h:`Each new tree fits what is still wrong`,
+ f:[TX`\k2{r = y − F(x)}`,TX`F ← F + \k3{η} × tree_{r}(x)`],
+ w:[['F','the model so far'],['r','the residual (other losses: −∂L/∂F)'],['η','learning rate']],calc:1},
+plot:{alt:'Gradient boosting on the code’s make_friedman1 data: real scikit-learn runs, 300 trees, for each learning rate η and max_depth. Dashed: train; colour: validation; blue dashed: a random forest of 300 deep trees.',in:[{k:'lr',l:'Learning rate η',opts:[[.05,'0.05'],[.1,'0.1'],[.5,'0.5']],v:0},{k:'d',l:'max_depth',opts:[[1,'1'],[3,'3'],[6,'6']],v:1}],
  x:{min:1,max:300,log:1,l:'number of trees (log scale)',t:[[1,'1'],[10,'10'],[100,'100'],[300,'300']]},y:{min:0,max:10,l:'squared error',t:[0,5,10]},
  d:v=>{const[T,V,B]=C19D.gb[v.lr+'_'+v.d],N=C19D.N;return[{k:'hy',y:C19D.rf,c:'ac',l:'random forest'},{k:'line',p:N.map((n,i)=>[n,T[i]]),c:'mut',dash:1,l:'train'},{k:'line',p:N.map((n,i)=>[n,V[i]]),c:4,w:2.4,l:'validation'},{k:'vx',x:B[0],c:4,l:'best: '+B[0]}]},
  out:v=>{const[T,V,B]=C19D.gb[v.lr+'_'+v.d],g=B[1]<=2.1;return`η ${v.lr}, depth ${v.d}: best validation error <b>${nf(B[1],2)}</b> at <b>${B[0]}</b> trees`+(B[0]===300?' (still falling)':`, ${nf(V[V.length-1],2)} at 300`)+` · forest ${nf(C19D.rf,2)} → ${ok(g?'near the best setting':'not the best setting',g)}`}},
@@ -132,12 +134,10 @@ print(abs(pred - gb.predict(Xt)).max())  # ≈ 1e-14
 
 {t:'k-means, nearest neighbours, SVM',opt:1,
 one:'Three classic models cover different situations. k-means groups rows when you have no labels. k-nearest neighbours (kNN) copies the labels of the closest rows. A support vector machine (SVM) draws the boundary with the widest margin between the classes.',
-fig:{c:3,r:2,n:[['km',0,0,'k-means','k centroids','on','model'],['kn',1,0,'kNN','vote of k closest','on','model'],['sv',2,0,'SVM','widest margin','on','model'],['u',0,1,'No labels','group similar rows','','data'],['l',1,1,'Labels, small n','scale features first','','data'],['h',2,1,'Labels, mid n','kernel for curves','','data']],
- e:[]},
+an:FIG.threemodels,
 num:{h:'Brute-force kNN on 1M rows × 64 dims: 64M multiply-adds per query',calc:1},
 plot:{alt:'Three models on simulated points. k-means: 88 unlabelled points, coloured by cluster, large dots are the centroids. kNN and SVM: 90 labelled training points, the background shows the predicted class, accuracy on 600 new points; the SVMs were fitted with scikit-learn',
- in:[{k:'m',l:'Model',opts:[['km','k-means'],['knn','kNN'],['svm','SVM']],v:0},
-  {k:'k',l:'Clusters k',min:2,max:5,step:1,v:4,on:['m','km']},{k:'s',l:'Start',opts:[[1,'A'],[3,'B'],[10,'C']],v:0,on:['m','km']},
+ fix:{k:4},in:[{k:'m',l:'Model',opts:[['km','k-means'],['knn','kNN'],['svm','SVM']],v:0},{k:'s',l:'Start',opts:[[1,'A'],[3,'B'],[10,'C']],v:0,on:['m','km']},
   {k:'n',l:'Neighbours k',min:1,max:45,step:2,v:5,on:['m','knn']},{k:'r',l:'Kernel',opts:[[0,'linear'],[1,'RBF']],v:0,on:['m','svm']}],
  x:{min:0,max:10,t:[]},y:{min:0,max:3,hide:1},
  d:v=>{if(v.m==='km'){const R=C19M.km(v.k,v.s);return[{k:'sc',p:C19M.bl.map((p,i)=>[p[0],p[1],R.a[i]+1]),r:3.6,op:.6},...R.c.map((q,j)=>({k:'dot',x:q[0],y:q[1],c:j+1,r:8}))]}
@@ -149,8 +149,7 @@ fx:`Each has its own catch. k-means makes you pick k, and the result depends on 
 
 {t:'The scikit-learn pattern',opt:1,
 one:`A common leak is fitting the scaler or encoder on all rows before the split. In scikit-learn every step has fit, then transform or predict. A Pipeline ${K(2)} chains the steps, so preprocessing ${K(1)} is fitted again on each training fold ${K(3)}.`,
-fig:{c:3,r:2,g:[['Pipeline · fitted per CV fold',0,0,2,0]],n:[['ct',0,0,'Preprocess','ColumnTransformer','on','fn',1],['lr',1,0,'Model','LogisticRegression','on','model',2],['cv',2,0,'cross_val_score','5 folds','on','metric',3],['df',0,1,'DataFrame','numbers + categories','','data'],['gs',2,1,'GridSearchCV','tries C values','on','fn',4]],
- e:[['df','ct','off'],['ct','lr','off'],['lr','cv','off'],['gs','cv','off',0,'per C value']]},
+an:FIG.pipefold,
 num:{h:'5 folds → the scaler mean/std is refitted 5 times, each on training rows only',calc:1},
 fx:`This leak is easy to miss, because the code still runs. If you scale or encode all rows before the split, statistics from the test rows flow into training, and the score can come out too good. So put every preprocessing step inside the Pipeline and cross-validate the whole Pipeline ${K(3)}. GridSearchCV ${K(4)} works the same way and refits everything for each C value.`,
 code:{src:`import numpy as np, pandas as pd

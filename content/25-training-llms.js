@@ -14,17 +14,11 @@ LES[25]={t:'Training LLMs: pretraining to RL',
 cs:[
 {t:'Pretraining: predict the next token',opt:1,
 one:`Pretraining needs no labels, because raw text labels itself: position t learns to predict token t+1 ${K(1)}. The loss is the cross-entropy of ch. 17 ${K(2)}, averaged over every token in the batch, and perplexity ${K(3)} is just exp of that loss.`,
-fig:{c:3,r:2,n:[['ids',0,0,'Token ids','(B, T) web text','on','data'],['m',1,0,'Transformer','causal','on','model'],['lg',2,0,'Logits','(B, T, V)','on','data'],['sh',2,1,'Shift by one','targets ids[:, 1:]','on','fn',1],['ce',1,1,'Cross-entropy','mean over tokens','on','metric',2],['pp',0,1,'Perplexity','exp(loss)','on','metric',3]],
- e:[['ids','m','go'],['m','lg','go'],['lg','sh','go'],['sh','ce','go'],['ce','pp','go']]},
-num:{h:`Perplexity = exp(mean loss) ${K(3)}: loss 2.0 → 7.4, like a uniform pick among 7.4 tokens`,calc:1},
-plot:{alt:'Final loss for a fixed training compute C = 6·N·D FLOPs, from the Chinchilla parametric fit L = 1.69 + 406.4/N^0.34 + 410.7/D^0.28 (Hoffmann et al. 2022, approach 3); grey dashed = 100× less and 100× more compute',
- in:[{k:'C',l:'Compute C',opts:[[1e20,'1e20'],[1e22,'1e22'],[1e24,'1e24']],v:1},{k:'N',l:'Model size N',min:7,max:12,step:.1,v:9,f:r=>C25.fp(10**r)}],
- x:{min:1e7,max:1e12,log:1,l:'parameters N (log scale)',t:[[1e8,'100 M'],[1e10,'10 B'],[1e12,'1 T']]},y:{min:1.8,max:4.2,l:'loss',t:[2,3,4]},
- d:v=>{const xs=rng(7,12,101).map(e=>10**e),L=C=>xs.map(N=>[N,Math.min(5,C25.cl(N,C))]),o=C25.opt(v.C);return[
-  {k:'line',p:L(v.C/100),c:'mut',dash:1,w:1.4},{k:'line',p:L(v.C*100),c:'mut',dash:1,w:1.4},{k:'line',p:C25.cut(L(v.C),0,4.2),c:2,l:'C = '+v.C.toExponential(0).replace('+','')},
-  {k:'vx',x:o[0],c:'mut',l:'best N'},{k:'dot',x:10**v.N,y:Math.min(5,C25.cl(10**v.N,v.C)),c:2}]},
- out:v=>{const o=C25.opt(v.C),N=10**v.N,l=C25.cl(N,v.C);return`best: <b>${C25.fp(o[0])}</b> params on ${C25.fp(v.C/6/o[0])} tokens (${nf(v.C/6/o[0]**2)} per parameter), loss ${nf(o[1],2)} (perplexity ${nf(Math.exp(o[1]),1)}) · ${C25.fp(N)}: loss <b>${nf(l,2)}</b>, perplexity <b>${nf(Math.exp(l),1)}</b>`}},
-fx:`The classic bug is a missing shift. Position t is then scored on its own token, which it can already see, so the loss drops fast and means nothing. You predict ids[:, 1:] from logits[:, :-1] ${K(1)}. With Hugging Face, *ForCausalLM models shift inside when you pass labels, so shifting them yourself as well shifts twice. In the plot, move the model size at a fixed compute and find the lowest loss.`,
+an:FIG.shiftone,
+num:{h:`Loss 2.0 is perplexity 7.4: like choosing among 7.4 equal tokens ${K(3)}`,
+ f:TX`perplexity = exp(\frac{1}{N} \sum_{t} −ln p_{t}) = e^{2.0} = 7.4`,
+ w:[['p_{t}','probability of the true next token']],calc:1},
+fx:`The classic bug is a missing shift. Position t is then scored on its own token, which it can already see, so the loss drops fast and means nothing. You predict ids[:, 1:] from logits[:, :-1] ${K(1)}. With Hugging Face, *ForCausalLM models shift inside when you pass labels, so shifting them yourself as well shifts twice. How much text? The Chinchilla rule of thumb is about 20 tokens per parameter.`,
 code:{src:`import torch
 import torch.nn.functional as F
 torch.manual_seed(0)
@@ -49,14 +43,9 @@ print(torch.allclose(loss, torch.stack(per).mean()))
 
 {t:'SFT: learn only the answer',
 one:`A base model continues text, it does not answer questions. So you train it on prompt and answer pairs with the same loss as pretraining, but the prompt labels are set to −100 ${K(1)} and ignored. Only the answer tokens and the final EOS count ${K(3)}.`,
-fig:{c:3,r:2,n:[['pair',0,0,'Prompt + answer','chat template, EOS','on','data'],['lab',1,0,'Labels','prompt → −100','on','fn',1],['sh',2,0,'Shift by one','as in pretraining','on','fn',2],['ce',2,1,'Cross-entropy','answer tokens only','on','metric',3],['all',1,1,'No EOS label','model never stops','hot','model']],
- e:[['pair','lab','go'],['lab','sh','go'],['sh','ce','go'],['pair','all','slow']]},
+an:FIG.sft,
 num:{h:'PyTorch cross-entropy skips labels equal to ignore_index (default −100)',src:['CrossEntropyLoss docs','https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html']},
-plot:{alt:'Per-token losses of one 12-token example (illustrative): grey prompt tokens are masked, coloured answer tokens count',in:[{k:'P',l:'Prompt length',min:2,max:10,step:1,v:6,u:' tokens'}],
- x:{min:.4,max:12.6,l:'token position',t:[1,2,3,4,5,6,7,8,9,10,11,12]},y:{min:0,max:4,l:'loss',t:[0,1,2,3,4]},
- d:v=>[...rng(1,12,12).map(i=>({k:'bar',x:i,w:.7,y:C25.lp(i-1),c:i<=v.P?'mut':3,op:i<=v.P?.4:1})),{k:'vx',x:v.P+.5,l:'prompt | answer',c:'mut'}],
- out:v=>{const a=rng(1,12,12).map(i=>C25.lp(i-1)),m=x=>x.reduce((p,q)=>p+q,0)/x.length;return`SFT loss (answer only, ${12-v.P} tokens) <b>${nf(m(a.slice(v.P)),2)}</b> · unmasked mean <b>${nf(m(a),2)}</b>`}},
-fx:`The bug you notice later is a model that never stops talking. It happens when the training answers have no EOS label at the end, so the model never learned to stop. Append EOS to every answer and keep its label. It also helps to count the unmasked tokens per batch ${K(3)}, which catches a mask that hid the answer too. Change the prompt length in the plot and compare the answer-only loss with the unmasked mean.`,
+fx:`The bug you notice later is a model that never stops talking. It happens when the training answers have no EOS label at the end, so the model never learned to stop. Append EOS to every answer and keep its label. It also helps to count the unmasked tokens per batch ${K(3)}, which catches a mask that hid the answer too.`,
 code:{src:`import torch
 import torch.nn.functional as F
 torch.manual_seed(0)
@@ -79,16 +68,17 @@ print(keep.sum().item(), torch.allclose(loss, ref))
 
 {t:'LoRA: train a low-rank update',
 one:`Full fine-tuning trains every weight, and with Adam in mixed precision that costs about 16 bytes per parameter. LoRA freezes W ${K(1)} and learns only a small rank-r update ΔW = B·A ${K(2)}, so the layer computes Wx + (α/r)·BAx ${K(3)}. After training you can merge the update into W ${K(4)}.`,
-fig:{c:3,r:2,n:[['x',0,0,'x','(…, d)','on','data'],['w',1,0,'W frozen','d × d, no grads','','data',1],['a',1,1,'A then B','r × d, d × r','on','fn',2],['sum',2,0,'Wx + (α/r)BAx','same shape','on','fn',3],['mg',2,1,'Merge','W + (α/r)BA','on','fn',4]],
- e:[['x','w','go'],['x','a','go'],['w','sum','go'],['a','sum','go'],['sum','mg','off']]},
-num:{h:'d = 4,096, r = 8: 2 · 4,096 · 8 = 65,536 trainable vs 16.8 M (0.39%)',calc:1},
+an:FIG.lora,
+num:{h:`r = 8 trains 65,536 weights instead of 16.8 M: 0.39%`,
+ f:TX`y = \under{\k1{W x}}{frozen} + \k3{\frac{α}{r}} \under{\k2{B A x}}{trained}`,
+ w:[['W','4,096 × 4,096 = 16.8 M'],['A, B','2 × 4,096 × 8 = 65,536']],calc:1},
 plot:{alt:'Memory to fine-tune a model of N parameters, without activations: full fine-tuning 16 bytes per parameter (bf16 weights and gradients, fp32 master copy and Adam m, v); LoRA keeps W frozen in bf16 (2 bytes) and trains rank-r adapters on all Linear layers (16 bytes each); QLoRA stores W in 4-bit (≈ 0.52 bytes)',
  in:[{k:'G',l:'GPU memory',opts:[[24,'24 GB'],[48,'48 GB'],[80,'80 GB']],v:2},{k:'r',l:'Rank r',opts:[[8,'8'],[64,'64'],[256,'256']],v:0}],
- x:{min:5e8,max:2e11,log:1,l:'model parameters N (log scale)',t:[[1e9,'1 B'],[1e10,'10 B'],[1e11,'100 B']]},y:{min:1,max:4000,log:1,l:'GB',t:[[1,'1'],[30,'30'],[1000,'1,000']]},
- d:v=>{const xs=rng(Math.log10(5e8),Math.log10(2e11),61).map(e=>10**e),L=m=>xs.map(N=>[N,C25.mem(N,m,v.r)]);return[{k:'hy',y:v.G,c:'hot'},{k:'txt',x:6e8,y:v.G*1.6,l:v.G+' GB GPU',a:'start',c:'hot'},
-  {k:'line',p:L(0),c:'mut',dash:1,l:'full'},{k:'line',p:L(1),c:2,l:'LoRA'},{k:'line',p:L(2),c:1,l:'QLoRA'}]},
- out:v=>`One ${v.G} GB GPU, r = ${v.r}: full fine-tuning fits up to <b>${C25.fp(C25.fit(v.G,0,v.r))}</b>, LoRA <b>${C25.fp(C25.fit(v.G,1,v.r))}</b>, QLoRA <b>${C25.fp(C25.fit(v.G,2,v.r))}</b> · a 7 B model: ${nf(C25.mem(7e9,0,v.r))} / ${nf(C25.mem(7e9,1,v.r))} / ${nf(C25.mem(7e9,2,v.r))} GB`},
-fx:`The detail that is easy to get wrong is the init. If A and B both start random, ΔW is not zero, and the model already changes before the first training step. So you start B at 0 ${K(2)}, which makes the first output equal to the pretrained model, and A small and random, so gradients can still flow. In the plot, pick a GPU and compare the largest model that full fine-tuning, LoRA and QLoRA can fit.`,
+ x:{min:5e8,max:2e11,log:1,l:'model parameters N (log scale)',t:[[1e9,'1 B'],[1e10,'10 B'],[1e11,'100 B']]},y:{min:.2,max:4000,log:1,l:'GB',t:[[1,'1'],[30,'30'],[1000,'1,000']]},
+ d:v=>{const xs=rng(Math.log10(5e8),Math.log10(2e11),61).map(e=>10**e),L=m=>xs.map(N=>[N,C25.mem(N,m,v.r)]);return[{k:'hy',y:v.G,c:'ac'},{k:'txt',x:6e8,y:v.G*1.6,l:v.G+' GB GPU',a:'start',c:'ac'},
+  {k:'line',p:L(0),c:'hot',l:'full'},{k:'line',p:L(1),c:2,l:'LoRA'},{k:'line',p:L(2),c:3,l:'QLoRA'}]},
+ out:v=>`Weights and optimizer alone fill ${v.G} GB at <b>${C25.fp(C25.fit(v.G,0,v.r))}</b> (full), <b>${C25.fp(C25.fit(v.G,1,v.r))}</b> (LoRA) and <b>${C25.fp(C25.fit(v.G,2,v.r))}</b> (QLoRA); activations need room on top`},
+fx:`The init is easy to get wrong. If A and B both start random, the model changes before the first step. So B starts at 0 ${K(2)}, and A small and random, so gradients still flow. LoRA is usually enough for a style, a format or a narrow task. To teach a lot of new knowledge, a small r can fall short of full fine-tuning, so you raise r or train all weights. In the plot, pick a GPU and see what model size fills it.`,
 code:{src:`import torch
 torch.manual_seed(0)
 d, r, alpha = 64, 4, 8
@@ -117,7 +107,9 @@ print(n(A, B), n(base.weight))        # 512 4096`}},
 one:`Preference data gives you, for each prompt, a chosen and a rejected answer ${K(1)}. RLHF first trains a reward model on these pairs and then tunes the LLM against it with RL. DPO skips both steps: it turns the log-ratio margin ${K(2)} straight into one loss on the pairs ${K(3)}.`,
 fig:{c:3,r:3,g:[['RLHF',1,0,2,0],['DPO',1,2,2,2]],n:[['pr',0,1,'Pairs','chosen, rejected','on','data',1],['rm',1,0,'Reward model','−log σ(r_w − r_l)','','model'],['ppo',2,0,'PPO + KL','reward − β · KL','','fn'],['pol',2,1,'Policy π','tuned; π_ref frozen','on','model'],['m',1,2,'Log-ratio margin','π vs π_ref','on','fn',2],['dl',2,2,'DPO loss','−log σ(β·m)','on','metric',3]],
  e:[['pr','rm','off',0,'train'],['rm','ppo','go',0,'reward'],['ppo','pol','go',0,'update'],['pr','m','go'],['m','dl','go'],['dl','pol','go',0,'update']]},
-num:{h:'L = −log σ(β·m), m = log-ratio(chosen) − log-ratio(rejected), ratio = π / π_ref',src:['DPO paper','https://arxiv.org/abs/2305.18290']},
+num:{h:`Raise the chosen answer above the rejected one, relative to a reference`,
+ f:TX`\k3{L} = −log σ(β m) ~~ \k2{m} = log \frac{π(y_{w})}{π_{ref}(y_{w})} − log \frac{π(y_{l})}{π_{ref}(y_{l})}`,
+ w:[['y_{w}, y_{l}','chosen and rejected answer'],['β','how strongly to stay near π_ref']],src:['DPO paper','https://arxiv.org/abs/2305.18290']},
 plot:{alt:'DPO loss −log σ(β·m) against the margin m (left) and the weight σ(−β·m) that scales the gradient of the pair (right): once it is small, the pair stops pulling; grey dashed = loss at β = 0.1',
  in:[{k:'b',l:'β',min:.05,max:1,step:.05,v:.1,f:r=>r.toFixed(2)}],
  x:{min:-30,max:30,l:'margin m (log-ratio chosen − rejected)',t:[-30,-15,0,15,30]},y:{min:0,max:4,l:'loss',t:[0,2,4]},y2:{min:0,max:1,l:'pair weight',t:[0,.5,1]},
@@ -125,7 +117,7 @@ plot:{alt:'DPO loss −log σ(β·m) against the margin m (left) and the weight 
   {k:'line',p:ms.map(m=>[m,Math.min(4,C25.sp(v.b*m))]),c:3,l:'loss'},{k:'line',p:ms.map(m=>[m,1/(1+Math.exp(v.b*m))]),c:'ac',ax:2,l:'weight'},
   ...(m10<30?[{k:'vx',x:m10,c:'mut',l:'weight 10%'}]:[])]},
  out:v=>`β = <b>${v.b.toFixed(2)}</b>: m = 0 gives loss 0.69, weight 0.5 · a pair stops pulling (weight &lt; 10%) once m > <b>${nf(Math.log(9)/v.b,1)}</b> · larger β: done sooner, so π stays closer to π_ref`},
-fx:`DPO only looks at the margin, so it can keep widening it even while the log-prob of the chosen answers falls too. That is a sign it is overfitting the pairs. So you track the chosen log-prob and a held-out win rate next to the loss ${K(3)}, and stop early or raise β, for example from 0.1 to 0.5. In the plot, raise β and see how much sooner a pair stops pulling on the model.`,
+fx:`DPO can widen the margin while the log-prob of the chosen answers falls too. A small drop is normal; a large one with a falling held-out win rate means the model gets worse, so stop early or raise β ${K(3)}. DPO is simpler and more stable, but it learns only from a fixed set of pairs. RLHF needs a reward model and an RL loop, but it can score new answers. In the plot, raise β: a pair stops pulling much sooner.`,
 code:{src:`import torch
 import torch.nn.functional as F
 torch.manual_seed(0)
@@ -151,9 +143,9 @@ print(torch.allclose(loss, -F.logsigmoid(beta * m)))
 
 {t:'RL with checkable rewards: GRPO',opt:1,
 one:`For math or code, a program can check whether an answer is right, so you do not need a learned reward model. GRPO samples G answers per prompt and scores them with the checker ${K(1)}. The advantage of each answer is (r − group mean) / group std ${K(2)}, and the update is PPO-style ${K(3)}.`,
-fig:{c:3,r:2,n:[['p',0,0,'Prompt','math or code task','on','data'],['g',1,0,'Policy','samples G answers','on','model'],['ck',2,0,'Checker','unit test or answer','on','fn',1],['ad',2,1,'Advantages','(r − mean) / std','on','metric',2],['up',1,1,'Update','clip + KL to π_ref','on','fn',3]],
- e:[['p','g','go'],['g','ck','go'],['ck','ad','go'],['ad','up','go'],['up','g','back']]},
-num:{h:'GRPO: Aᵢ = (rᵢ − mean(r)) / std(r) over the group; no value (critic) model',src:['DeepSeekMath (GRPO)','https://arxiv.org/abs/2402.03300']},
+num:{h:`Each answer is scored against its own group, so no value model is needed`,
+ f:TX`\k2{A_{i}} = \frac{r_{i} − mean(r)}{std(r)}`,
+ w:[['r_{i}','reward of answer i'],['A_{i}','above 0: make it likelier; below: less likely']],src:['DeepSeekMath (GRPO)','https://arxiv.org/abs/2402.03300']},
 plot:{alt:'Advantages for a group of 8 answers with 0/1 rewards (sample std, as torch.std)',in:[{k:'k',l:'Correct answers',min:0,max:8,step:1,v:3,u:' of 8'}],
  x:{min:.4,max:8.6,l:'answer in the group',t:[1,2,3,4,5,6,7,8]},y:{min:-3,max:3,l:'advantage',t:[-2,-1,0,1,2]},
  d:v=>{const a=C25.adv(v.k,8);return rng(1,8,8).map(i=>({k:'bar',x:i,w:.7,y0:0,y:i<=v.k?a[0]:a[1],c:i<=v.k?2:'hot',l:nf(i<=v.k?a[0]:a[1],2)}))},
@@ -186,9 +178,10 @@ print(logp.grad[1])
 
 {k:1,t:'Case: reward rises, answers get worse',opt:1,
 one:`During RL the reward keeps climbing, but held-out answers get longer and worse. The policy π has found a gap in the reward: something the scorer likes, such as length or a format trick, that does not make the answer any better.`,
-fig:{c:3,r:2,n:[['pol',0,0,'Policy π','drifts from π_ref','on','model',1],['rw',1,0,'Reward','likes length, format','hot','model',2],['up',2,0,'Train reward','keeps rising','on','metric'],['ho',2,1,'Held-out eval','falls','hot','metric'],['kl',0,1,'KL to reference','penalty β · KL','on','fn',1]],
- e:[['pol','rw','slow'],['rw','up','slow'],['pol','ho','slow'],['kl','pol','go']]},
-num:{h:'RL objective: reward − β · KL(π ‖ π_ref), per token, as in InstructGPT',src:['InstructGPT paper','https://arxiv.org/abs/2203.02155']},
+an:FIG.hack,
+num:{h:`The KL term keeps the model close to where it started`,
+ f:TX`maximise ~ E[ reward − β × KL(π ‖ π_{ref}) ]`,
+ w:[['β','how much drift costs'],['KL','how far π moved from π_ref, per token']],src:['InstructGPT paper','https://arxiv.org/abs/2203.02155']},
 fx:`You see the train reward rising while the held-out eval falls, and the answers getting longer. The first step is to read the samples with the highest reward ${K(2)}, because the pattern is often visible by eye, such as extra length or a format trick. Once you know it, you fix the checker or the reward model and rerun on a held-out eval. Meanwhile you track the KL to the reference ${K(1)} and raise β if it grows fast, so the policy cannot drift far just to please the scorer.`,
 say:"If the reward rises while held-out quality falls, I'd assume reward hacking. I'd read the top-reward samples, patch the reward, and keep a KL penalty to the reference model, so the policy can't drift far just to please the scorer.",
 code:{src:`import torch

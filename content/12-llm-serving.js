@@ -15,7 +15,7 @@ const C12MC={},C12M=(sr,th)=>{const key=sr+','+th;if(C12MC[key])return C12MC[key
   A.forEach((a,i)=>{if(i<m){if(a.esc){cost+=.011;good+=a.pL;ne++}else{cost+=.001;good+=a.pS}}else{cost+=.010;good+=a.pL}});
   c.push(cost/N*1000);q.push(good/N*100);x.push(m?100*ne/m:0)}
  let best=0;q.forEach((v,i)=>{if(v>=q[0]-1)best=i});return C12MC[key]={c,q,x,best}};
-const C12H=(n,c,r)=>{const per=(n*((1-c)*3+c*.3)+300*15)/1e6,sec=300/r+n*(1-c)/(10*r),k=R=>Math.max(1,Math.ceil(R*sec/(86400*.5))),api=R=>R*per,own=R=>k(R)*16*24;
+const C12H=(n,c,r)=>{const per=(n*((1-c)*3+c*.3)+300*15)/1e6,sec=300/r+n*(1-c)/(10*r),k=R=>Math.max(1,Math.ceil(R*3*sec/(86400*.5))),api=R=>R*per,own=R=>k(R)*16*24;
  return{api,own,k,be:()=>{const E=rng(3,7,801);if(own(1e7)>=api(1e7))return 0;let b=1e3;for(const e of E){const R=10**e;if(own(R)>=api(R))b=10**(e+.005)}return b}}};
 const C10Q9=(c,rho)=>{const mu=.5,lam=rho*c*mu,a=lam/mu;let s=0,t=1;for(let k=0;k<c;k++){s+=t;t*=a/(k+1)}const top=t/(1-rho),C=top/(s+top),th=c*mu-lam;
  const P=x=>(1-C)*Math.exp(-mu*x)+C*(Math.abs(th-mu)<1e-9?(1+mu*x)*Math.exp(-mu*x):(th*Math.exp(-mu*x)-mu*Math.exp(-th*x))/(th-mu));
@@ -24,17 +24,18 @@ LES[12]={t:'Serving LLMs: cost and latency',
 cs:[
 {t:'Prefill and decode',
 one:`An LLM answers in two phases. Prefill ${K(3)} reads the whole prompt in one pass, so it does a lot of work for every weight it loads. Decode ${K(4)} then makes one token per pass and re-reads all the weights each time, so it waits on memory, not on compute.`,
-fig:{c:3,r:2,n:[['p',0,0,'Prompt','2,000 tokens','on','data'],['pf',1,0,'Prefill','compute-bound','on','fn',3],['t1',2,0,'First token','TTFT','on','metric'],['dc',1,1,'Decode','bandwidth-bound','on','fn',4],['out',2,1,'Next tokens','TPOT each','on','metric']],
- e:[['p','pf','go'],['pf','t1','go'],['t1','dc','go',0,'+ KV cache'],['dc','out','go',0,'one per pass'],['out','dc','back',40]]},
-num:{h:`A100: 312 TFLOP/s ÷ 2.0 TB/s ≈ 156 FLOPs/byte; under 156 tokens/pass it waits on memory ${K(2)}`,src:['A100 specs','https://www.nvidia.com/en-us/data-center/a100/']},
-plot:{alt:'Ideal roofline on one A100 (312 TFLOP/s bf16, 2.0 TB/s): time per forward pass = the larger of the matmul compute 2·P·T ÷ peak and one read of the weights ÷ bandwidth. KV cache, attention and real efficiency ignored; low-bit weights are read small but multiplied in bf16',
- in:[{k:'b',l:'Tokens per pass',min:0,max:14,step:1,v:6,f:r=>nf(2**r)},{k:'P',l:'Model',opts:[[7,'7B'],[13,'13B'],[34,'34B']],v:0},{k:'q',l:'Weights',opts:[[2,'bf16'],[1,'int8'],[.5,'int4']],v:0}],
+an:FIG.phases,
+num:{h:`Below 156 tokens per pass, an 80 GB A100 waits on memory, not on compute ${K(2)}`,
+ f:TX`\frac{compute}{\text{memory bandwidth}} = \frac{312 \text{ TFLOP/s}}{2.0 \text{ TB/s}} ≈ 156 \text{ FLOPs per byte}`,
+ w:[['\\text{1 token}','2 FLOPs per 2-byte weight = 1 per byte']],src:['A100 specs','https://www.nvidia.com/en-us/data-center/a100/']},
+plot:{alt:'Ideal roofline on one A100 (312 TFLOP/s bf16, 2.0 TB/s): time per forward pass = the larger of the matmul compute 2·P·T ÷ peak and one read of the weights ÷ bandwidth. attention and real efficiency ignored, KV cache only in the last number (131 KB per token); low-bit weights are read small but multiplied in bf16',
+ fix:{P:7},in:[{k:'b',l:'Tokens per pass',min:0,max:14,step:1,v:6,f:r=>nf(2**r)},{k:'q',l:'Weights',opts:[[2,'bf16'],[1,'int8'],[.5,'int4']],v:0}],
  x:{min:1,max:16384,log:1,l:'tokens per forward pass: decode batch or prompt chunk (log)',t:[[1,'1'],[10,'10'],[100,'100'],[1000,'1k'],[10000,'10k']]},y:{min:1,max:1e4,log:1,l:'ms per pass',t:[[1,'1 ms'],[100,'100 ms'],[1e4,'10 s']]},
  d:V=>{const f=C12R(V.P,V.q),T=2**V.b,xs=rng(0,14,57).map(e=>2**e),lo=xs.filter(x=>x<=f.r).concat([f.r]),hi=[f.r].concat(xs.filter(x=>x>f.r)),o=[];
   if(V.q!==2){const g=C12R(V.P,2);o.push({k:'line',p:xs.filter(x=>x<g.r).concat([g.r]).map(x=>[x,g.t(x)]),c:'mut',dash:1,l:'bf16'})}
   o.push({k:'line',p:lo.map(x=>[x,f.t(x)]),c:4,l:'memory-bound'},{k:'line',p:hi.map(x=>[x,f.t(x)]),c:3,l:'compute-bound'},{k:'dot',x:T,y:f.t(T),c:T<f.r?4:3});return o},
- out:V=>{const f=C12R(V.P,V.q),g=C12R(V.P,2),T=2**V.b,t=f.t(T),Q={2:'bf16',1:'int8',.5:'int4'}[V.q];return`${nf(T)} token${T>1?'s':''}/pass, ${V.P}B ${Q}: <b>${nf(t,1)} ms</b>, ${T<f.r?'memory-bound':'compute-bound'} → <b>${nf(T/t*1000)}</b> tokens/s · ridge at ${nf(f.r)} tokens`+(V.q!==2?` · bf16 ${nf(g.t(T)/t,1)}× slower`:'')}},
-fx:`The two phases share one GPU, and that is where trouble starts. One long prompt in prefill can stall every request that is decoding, so their time per output token (TPOT) jumps. Track time to first token (TTFT) and TPOT separately, and use chunked prefill so long prompts run in pieces between decode steps. In the plot, slide tokens per pass up to the ridge: below it, more tokens cost almost no extra time.`,
+ out:V=>{const f=C12R(V.P,V.q),g=C12R(V.P,2),T=2**V.b,t=f.t(T),Q={2:'bf16',1:'int8',.5:'int4'}[V.q];return`${nf(T)} token${T>1?'s':''}/pass, ${V.P}B ${Q}: <b>${nf(t,1)} ms</b>, ${T<f.r?'memory-bound':'compute-bound'} → <b>${nf(T/t*1000)}</b> tokens/s`+(T<f.r&&T>1?`, or ≈ <b>${nf(Math.round(T/(t+T*2000*131072/2e12*1000)*10)*100)}</b> once each request also reads its KV cache of 2,000 tokens (23.5)`:'')+` · ridge at ${nf(f.r)} tokens`+(V.q!==2?` · bf16 ${nf(g.t(T)/t,1)}× slower`:'')}},
+fx:`The two phases share one GPU, so one long prompt in prefill stalls everyone who is decoding; chunked prefill helps. A whole answer takes TTFT (queue + prefill) + output tokens × time per output token (TPOT), here with no queue 0.09 + 300 × 0.007 ≈ 2.2 s, so a shorter answer saves time and money. In the plot, move up to the ridge: below it, more tokens cost little extra time, until the KV caches are as large as the weights.`,
 code:{src:`import torch
 
 d = 1024
@@ -57,19 +58,11 @@ def intensity(x):            # FLOPs per weight byte
 4|print(2.0e12 / (7e9 * 2))      # ≈ 143 tokens/s max
 # decode at batch 64 still < 156: memory-bound`}},
 
-{t:'Continuous batching',
+{t:'Continuous batching',nw:1,
 one:`Answers differ in length, so a batch of requests does not finish together. Static batching ${K(2)} makes every slot wait for the longest answer. With continuous batching, the scheduler ${K(3)} lets a finished request leave at once and fills its slot from the queue ${K(1)} at the next decode step.`,
-fig:{c:3,r:2,n:[['q',0,0,'Queue','waiting requests','on','queue',1],['sch',1,0,'Scheduler','every decode step','on','svc',3],['gpu',2,0,'GPU batch','4 batch slots','on','gpu'],['kv',2,1,'KV cache','sets max batch','on','db'],['done',1,1,'Done','leaves at EOS','on','data']],
- e:[['q','sch','go',0,'join'],['sch','gpu','both',0,'one step'],['gpu','kv','both'],['gpu','done','go',0,'leave']]},
-num:{h:`8 requests, 4 slots: static batching ${K(2)} 17 steps → continuous ${K(3)} 12 steps`,calc:1},
-plot:{alt:'Gantt chart: 8 requests with 3, 9, 4, 2, 7, 5, 8 and 3 output tokens; solid = decoding, red = slot held but idle, grey = waiting. FIFO; a freed slot is refilled at the next step; prefill and join cost ignored',
- in:[{k:'m',l:'Scheduler',opts:[[0,'static'],[1,'continuous']],v:0},{k:'S',l:'Batch slots',min:2,max:8,step:1,v:4}],
- x:{min:0,max:28,l:'decode step',t:[0,7,14,21,28]},y:{min:.4,max:8.6,t:[1,2,3,4,5,6,7,8],f:v=>'R'+(9-v)},
- d:V=>{const G=C12G(V.m,V.S),o=[],c=V.m?3:2;G.L.forEach((l,i)=>{const y=8-i,st=G.st[i],en=G.en[i],hd=G.hold[i];if(st>0)o.push({k:'bar',x:st/2,w:st,y0:y-.32,y:y+.32,c:'mut',op:.25});
-   o.push({k:'bar',x:(st+en)/2,w:l,y0:y-.32,y:y+.32,c});if(hd>en)o.push({k:'bar',x:(en+hd)/2,w:hd-en,y0:y-.32,y:y+.32,c:'hot',op:.35})});
-  o.push({k:'vx',x:G.T,l:'all done',c});return o},
- out:V=>{const G=C12G(V.m,V.S),H=C12G(1-V.m,V.S);return`${V.S} slots: all 8 done after <b>${G.T}</b> steps (${V.m?'static':'continuous'}: ${H.T}) · slots busy <b>${nf(41/(G.T*V.S)*100)}%</b> of the time`}},
-fx:`Static batching wastes the GPU quietly: short requests finish early, but their slots sit idle until the longest one ends. Continuous batching fixes that, and then memory becomes the limit, because every running request keeps its KV cache on the GPU. So you set the maximum number of slots from the KV-cache memory you have. In the plot, switch from static to continuous and watch the red idle time disappear.`,
+an:SCN.batch,
+num:{h:`One square is one token: static ${K(2)} takes 17 steps, continuous ${K(3)} 12`,calc:1},
+fx:`Static batching wastes the GPU quietly: short requests finish early, but their slots sit idle until the longest one ends. Continuous batching fixes that, at a small price: a new request first needs its prefill (12.1), which can hold up the others for a moment. Then memory becomes the limit, because every running request keeps its KV cache on the GPU, so the scheduler lets a request in only while there is free KV-cache memory.`,
 code:{src:`1|# queue: 8 requests and their answer lengths
 1|lens = [3, 9, 4, 2, 7, 5, 8, 3]  # output tokens each
 slots = 4
@@ -94,15 +87,15 @@ print(round(work / (static * slots), 2),
 
 {t:'Quantization for serving',
 one:`Decode spends most of its time reading weights, so smaller weights mean faster decode. Quantization ${K(1)} stores them as int8 or int4 ${K(2)}, with one scale per group of weights. You read fewer bytes per token, and the memory you save goes to the KV cache.`,
-fig:{c:3,r:2,n:[['w',0,0,'bf16 weights','7B · 14 GB','','data'],['q',1,0,'Quantize','scale per group','on','fn',1],['i4',2,0,'int4 weights','3.5 GB + scales','on','db',2],['err',1,1,'Error check','output vs bf16','on','metric',3],['kv',2,1,'KV cache','gets the freed memory','on','db']],
- e:[['w','q','off'],['q','i4','off'],['i4','err','go'],['i4','kv','go']]},
-num:{h:'int4, 128 weights per fp16 scale: 4 + 16/128 = 4.125 bits per weight',calc:1},
-plot:{alt:'8,192 simulated weights, Normal(0,1) plus rare outliers of ±20 std (illustrative). Each group of g weights gets one fp16 scale = its largest |weight| ÷ (2^(bits−1) − 1). Left: RMS rounding error over all weights; right: bits per weight including the scales',
- in:[{k:'g',l:'Group size',min:4,max:12,step:1,v:7,f:r=>nf(2**r)},{k:'b',l:'Bits',opts:[[8,'int8'],[4,'int4'],[3,'int3']],v:1},{k:'o',l:'Outlier weights',opts:[[0,'none'],[.0005,'0.05%'],[.002,'0.2%']],v:1}],
- x:{min:16,max:4096,log:1,l:'group size g (weights per scale, log)',t:[[16,'16'],[64,'64'],[256,'256'],[1024,'1k'],[4096,'4k']]},y:{min:0,max:100,l:'error % of std',t:[0,50,100]},y2:{min:2,max:10,l:'bits',t:[4,6,8]},
+an:FIG.quant,
+num:{h:`int4 with one scale per 128 weights costs 4.125 bits per weight`,
+ f:TX`\under{4}{the weight} + \under{\frac{16}{128}}{its share of an fp16 scale} = 4.125 \text{ bits}`,calc:1},
+plot:{alt:'8,192 simulated weights, Normal(0,1) plus rare outliers of ±20 std (illustrative). Each group of g weights gets one fp16 scale = its largest |weight| ÷ (2^(bits−1) − 1). RMS rounding error over all weights',
+ fix:{b:4},in:[{k:'g',l:'Group size',min:4,max:12,step:1,v:7,f:r=>nf(2**r)},{k:'o',l:'Outliers of ±20 std',opts:[[0,'none'],[.0005,'0.05%'],[.002,'0.2%']],v:1}],
+ x:{min:16,max:4096,log:1,l:'group size g (weights per scale, log)',t:[[16,'16'],[64,'64'],[256,'256'],[1024,'1k'],[4096,'4k']]},y:{min:0,max:100,l:'error % of std',t:[0,50,100]},
  d:V=>{const E=C12Q(V.b,V.o),G=E.g,o=[];if(V.o){const z=C12Q(V.b,0).e;o.push({k:'line',p:G.map((g,i)=>[g,z[i]]),c:'mut',dash:1},{k:'txt',x:24,y:z[1]+6,l:'no outliers',a:'start',c:'mut'})}
-  o.push({k:'line',p:G.map((g,i)=>[g,E.e[i]]),c:2,l:'RMS error'},{k:'line',p:G.map(g=>[g,V.b+16/g]),c:1,ax:2,l:'bits/weight'},{k:'dot',x:2**V.g,y:E.e[V.g-4],c:2},{k:'dot',x:2**V.g,y:V.b+16/2**V.g,c:1,ax:2});return o},
- out:V=>{const E=C12Q(V.b,V.o),g=2**V.g,Q={8:'int8',4:'int4',3:'int3'}[V.b];return`${Q}, groups of ${nf(g)}: error <b>${nf(E.e[V.g-4],1)}%</b> of the weight std at <b>${nf(V.b+16/g,3)}</b> bits/weight · <b>${nf(E.f[V.g-4],1)}%</b> of groups hold an outlier`}},
+  o.push({k:'line',p:G.map((g,i)=>[g,E.e[i]]),c:2,l:'RMS error'},{k:'dot',x:2**V.g,y:E.e[V.g-4],c:2});return o},
+ out:V=>{const E=C12Q(V.b,V.o),g=2**V.g,Q={8:'int8',4:'int4',3:'int3'}[V.b];return`${Q}, groups of ${nf(g)}: error <b>${nf(E.e[V.g-4],1)}%</b> of the weight std at <b>${nf(V.b+16/g,3)}</b> bits/weight · <b>${nf(100*(1-(1-V.o)**g),1)}%</b> of groups hold an outlier`}},
 fx:`The catch is outliers. A group's scale is set by its largest weight, so one outlier stretches it and int4 rounds most of the other weights in that group to zero. Smaller groups, such as one scale per 128 weights, keep the damage local, and you check the error ${K(3)} on your eval set before shipping. Weight-only int4 speeds up decode, not prefill. In the plot, add outliers and see the error grow with group size.`,
 code:{src:`import torch
 torch.manual_seed(0)
@@ -130,16 +123,17 @@ W[:, 0] *= 30                   # one outlier column
 2|print(err(quant(W, 4, 128)))    # 0.21`}},
 
 {t:'Model routing and caching',
-one:`Not every request needs the large model. Exact repeats can be answered from a response cache, and easy requests can go to a small model that costs a tenth as much. Requests that share a prompt start, such as the system prompt, reuse its KV cache ${K(2)} and skip most of the prefill.`,
-fig:{c:3,r:3,n:[['u',0,1,'App','request','on','user'],['c',0,0,'Response cache','exact repeats','on','db'],['r',1,1,'Router','easy or hard?','on','svc'],['s',2,0,'Small model','cheap · fast','on','model'],['l',2,2,'Large model','10× the cost','on','model'],['pc',2,1,'Prefix cache','system prompt KV','on','db',2]],
- e:[['u','c','both'],['u','r','go'],['r','s','go'],['r','l','go'],['s','r','back',30,'escalate'],['pc','s','go'],['pc','l','go']]},
-num:{h:'Cost = s × (small + e × large) + (1 − s) × large; s = share to small, e = share escalated',calc:1},
+one:`Not every request needs the large model. Exact repeats can be answered from a response cache, and easy requests can go to a small model that costs a tenth as much. Requests that share a prompt start, such as the system prompt, reuse its KV cache ${K(1)} and skip most of the prefill.`,
+an:FIG.routing,
+num:{h:`Try the small model first and pay for the large one only when needed`,
+ f:TX`cost = \under{s (c_{small} + e c_{large})}{small first} + \under{(1 − s) c_{large}}{straight to large}`,
+ w:[['s','share sent to the small model'],['e','share of those escalated']],calc:1},
 plot:{alt:'2,000 simulated requests of random difficulty (illustrative): the large model answers 90% well, the small one 68% on average, close to the large one on easy requests. The router sends the share it thinks easiest to the small model; optional escalation when the small model’s confidence is low. Large $0.010, small $0.001 per request',
  in:[{k:'r',l:'Router',opts:[[.3,'sharp'],[.8,'fair'],[1.5,'weak']],v:1},{k:'e',l:'Escalate if confidence <',opts:[[0,'off'],[.6,'0.6'],[.8,'0.8']],v:1}],
- x:{min:0,max:100,l:'share of requests sent to the small model first (%)',t:[0,25,50,75,100]},y:{min:0,max:12,l:'$ / 1k',t:[0,5,10]},y2:{min:60,max:95,l:'good %',t:[70,80,90]},
- d:V=>{const R=C12M(V.r,V.e),xs=R.c.map((_,i)=>i*5);return[{k:'line',p:xs.map((x,i)=>[x,R.c[i]]),c:'ac',l:'cost'},{k:'line',p:xs.map((x,i)=>[x,R.q[i]]),c:2,ax:2,l:'good answers'},
+ x:{min:0,max:100,l:'share of requests sent to the small model first (%)',t:[0,25,50,75,100]},y:{min:0,max:15,l:'$ / 1k',t:[0,5,10,15]},y2:{min:60,max:95,l:'good %',t:[70,80,90]},
+ d:V=>{const R=C12M(V.r,V.e),xs=R.c.map((_,i)=>i*5);return[{k:'line',p:xs.map((x,i)=>[x,R.c[i]]),c:'ac',l:'cost'},{k:'line',p:xs.map((x,i)=>[x,R.q[i]]),c:'mut',ax:2,l:'good answers'},
   {k:'hy',y:R.q[0]-1,ax:2,c:'hot',l:'−1 pt'},{k:'vx',x:R.best*5,c:'mut',l:'most within 1 pt'},{k:'dot',x:R.best*5,y:R.c[R.best],c:'ac'}]},
- out:V=>{const R=C12M(V.r,V.e),i=R.best;return`Up to <b>${i*5}%</b> to the small model stays within 1 pt of all-large quality: <b>$${nf(R.c[i],2)}</b> per 1k (${nf((1-R.c[i]/10)*100)}% saved)`+(V.e?`, ${nf(R.x[i])}% escalated`:'')}},
+ out:V=>{const R=C12M(V.r,V.e),i=R.best;return`Up to <b>${i*5}%</b> to the small model stays within 1 pt of all-large quality: <b>$${nf(R.c[i],2)}</b> per 1k (${nf((1-R.c[i]/10)*100)}% saved)`+(V.e?`, ${nf(R.x[i],1)}% of those escalated`:'')}},
 fx:`The risk is a router that sends hard requests to the small model. Nothing fails loudly; answer quality just drops. So let the small model escalate to the large one when its confidence is low, and track escalation and quality per route. Cached answers go stale too, so give them a TTL (ch. 6). In the plot, make the router weaker and watch the share you can safely send to the small model shrink.`,
 code:{src:`import random
 random.seed(0)
@@ -151,31 +145,32 @@ def user_msg():              # 50–300 new tokens
     return [random.randint(2000, 50_000)
             for _ in range(n)]
 
-2|# prefix cache: KV blocks keyed by a chained hash
-2|cache, hit, total = set(), 0, 0
-2|for _ in range(1000):
-2|    p, h = system + user_msg(), 0
-2|    for i in range(0, len(p) - B + 1, B):
-2|        h = hash((h, tuple(p[i:i + B])))  # chained
-2|        if h in cache: hit += B
-2|        else: cache.add(h)
-2|    total += len(p)
+1|# prefix cache: KV blocks keyed by a chained hash
+1|cache, hit, total = set(), 0, 0
+1|for _ in range(1000):
+1|    p, h = system + user_msg(), 0
+1|    for i in range(0, len(p) - B + 1, B):
+1|        h = hash((h, tuple(p[i:i + B])))  # chained
+1|        if h in cache: hit += B
+1|        else: cache.add(h)
+1|    total += len(p)
 
-2|print(round(hit / total, 3))  # 0.889 of prompt tokens
+1|print(round(hit / total, 3))  # 0.889 of prompt tokens
 print(len(system) // B * B)    # 1488 in full blocks`}},
 
 {t:'Cost per request',
-one:`With an API you pay per token, and input ${K(1)} and output ${K(2)} tokens have different prices, with cached input much cheaper. When you host the model yourself you pay for GPU hours instead, so the cost per token is dollars per hour divided by tokens per hour ${K(3)}.`,
-fig:{c:3,r:2,n:[['in',0,0,'Input tokens','2,000 · 75% cached','on','data',1],['out',0,1,'Output tokens','300','on','data',2],['req',1,0.5,'Per request','$ = tokens × price','on','metric'],['gpu',2,0,'GPU hour','$ per hour','','gpu',3],['tok',2,1,'Self-hosted','$ per 1M tokens','on','metric',3]],
- e:[['in','req','go'],['out','req','go'],['gpu','tok','go',0,'÷ tokens/hour']]},
-num:{h:`$ per request = input × price ${K(1)} + output × price ${K(2)}`,calc:1},
-plot:{alt:'Cost per day, API vs self-hosted (illustrative: API $3 input, $0.30 cached input, $15 output per 1M tokens, 300 output tokens; a replica = 8 GPUs at $2/h, prefill 10× faster than decode, 50% average use, at least one replica; engineering time not counted)',
- in:[{k:'n',l:'Prompt',min:200,max:8000,step:100,v:2000,u:' tokens'},{k:'c',l:'Cached',opts:[[0,'0%'],[.5,'50%'],[.75,'75%'],[.9,'90%']],v:2},{k:'r',l:'Replica speed',opts:[[500,'500 tok/s'],[2000,'2k tok/s'],[8000,'8k tok/s']],v:1}],
+one:`With an API you pay per token, and input ${K(1)} and output ${K(2)} tokens have different prices, with cached input much cheaper. When you host the model yourself you pay for GPU hours instead, so the cost per token is dollars per hour divided by output tokens per hour ${K(3)}.`,
+an:FIG.receipt,
+num:{h:`An API bills tokens; your own GPU bills hours`,
+ f:[TX`\text{API: } \k1{n_{in} × price_{in} + n_{cached} × price_{cached}} + \k2{n_{out} × price_{out}}`,TX`\text{own GPU: } \k3{\frac{\text{$ per hour}}{\text{output tokens per hour}}} × (n_{out} + \frac{n_{in}}{10})`],
+ w:[['n','tokens in the request: new input, cached input, output'],['10','prefill reads input about 10 times faster (assumed)']],calc:1},
+plot:{alt:'Cost per day, API vs self-hosted (illustrative: API $3 input, $0.30 cached input, $15 output per 1M tokens, 300 output tokens; a replica = 8 GPUs at $2/h, prefill 10× faster than decode, sized for a 3× peak at half load, at least one replica; engineering time not counted)',
+ fix:{r:2000},in:[{k:'n',l:'Prompt',min:200,max:8000,step:100,v:2000,u:' tokens'},{k:'c',l:'Cached',opts:[[0,'0%'],[.5,'50%'],[.75,'75%'],[.9,'90%']],v:2}],
  x:{min:1e3,max:1e7,log:1,l:'requests per day (log scale)',t:[[1e3,'1k'],[1e4,'10k'],[1e5,'100k'],[1e6,'1M'],[1e7,'10M']]},y:{min:1,max:1e6,log:1,l:'$ / day',t:[[1,'$1'],[1e3,'$1k'],[1e6,'$1M']]},
  d:V=>{const F=C12H(V.n,V.c,V.r),xs=rng(3,7,161).map(e=>10**e),o=[{k:'line',p:xs.map(x=>[x,F.api(x)]),c:1,l:'API'},{k:'line',p:xs.map(x=>[x,F.own(x)]),c:3,l:'self-hosted'}];
   const b=F.be();if(b)o.push({k:'vx',x:b,c:'mut',l:'break-even'});return o},
- out:V=>{const F=C12H(V.n,V.c,V.r),b=F.be();return(b?`Self-hosting is cheaper from ≈ <b>${nf(+b.toPrecision(2))}</b> requests/day`:'The API stays cheaper at 10M requests/day')+` · at 1M/day: API <b>$${nf(F.api(1e6))}</b> vs self-hosted <b>$${nf(F.own(1e6))}</b> (${F.k(1e6)} replicas)`}},
-fx:`Cost rarely jumps because of one decision. It creeps up as prompts get longer and retries add calls, and nobody notices until the monthly bill is large. So log tokens per request and per feature, and alert on cost per request, not only on the total. In the plot, change the prompt length or the cached share and watch where self-hosting starts to pay off.`,
+ out:V=>{const F=C12H(V.n,V.c,V.r),b=F.be();return(b?`8 GPUs per replica at $2/h, sized for a 3× peak at half load (2.1): self-hosting is clearly cheaper from ≈ <b>${nf(+b.toPrecision(2))}</b> requests/day`:'The API stays cheaper at 10M requests/day')+` · at 1M/day: API <b>$${nf(F.api(1e6))}</b> vs self-hosted <b>$${nf(F.own(1e6))}</b> (${F.k(1e6)} replicas)`}},
+fx:`Cost creeps up as prompts get longer and retries add calls. So log tokens per request and per use case, and alert on cost per request. To size your own GPUs, take requests/s at the peak × tokens per request ÷ tokens/s per replica ÷ 0.5. The $2.22 needs a GPU that is busy all day; sized for the peak it is busy one sixth of the time, so count about $13. The plot leaves out the engineers who run it, so the real break-even is higher.`,
 code:{src:`p_in, p_cached, p_out = 3.0, 0.30, 15.0  # $ / 1M
 n_in, n_out, cached = 2_000, 300, 0.75   # assumed
 
@@ -187,24 +182,25 @@ n_in, n_out, cached = 2_000, 300, 0.75   # assumed
 print(round(1000 * (cost_in + cost_out), 2))  # 6.45
 
 3|# self-hosted: GPU $/hour ÷ output tokens per hour
-3|gpu_hour = 2.0               # assumed
+3|gpu_hour = 8 * 2.0           # 8 GPUs, $2 each
 3|for tok_s in (500, 2_000):   # assumed throughputs
 3|    print(round(gpu_hour / (tok_s * 3600) * 1e6, 2))
-# 1.11 then 0.28 dollars per 1M tokens`}},
+# 8.89 then 2.22 $ per 1M, at full load`}},
 
 {k:1,t:'Case: p95 latency spikes at peak',
 one:`Every evening, p95 latency jumps from 12 s to 60 s ${K(2)}. The model is not slower, because time per token stays flat. The extra time is spent waiting in the queue ${K(1)} before a request even reaches the GPU.`,
-fig:{c:3,r:2,n:[['u',0,0,'Peak traffic','load 0.9','hot','user'],['q',1,0,'Queue','wait grows','hot','queue',1],['g',2,0,'GPU batch','KV cache full','hot','gpu'],['m',2,1,'p95 latency','12 s → 60 s','hot','metric',2]],
- e:[['u','q','slow'],['q','g','slow'],['g','m','go']]},
-num:{h:'M/M/1 queue: mean time = service time ÷ (1 − load), so 10× the service time at load 0.9',src:['M/M/1 queue','https://en.wikipedia.org/wiki/M/M/1_queue']},
+an:FIG.waits,
+num:{h:`One server at 90% load: the mean time is 10 times the service time`,
+ f:TX`\text{mean time} = \frac{\text{service time}}{1 − ρ}`,
+ w:[['ρ','load: share of time busy'],['1 − ρ','0.1 at 90% load, so × 10']],src:['M/M/1 queue','https://en.wikipedia.org/wiki/M/M/1_queue']},
 plot:{alt:'p95 time in system for an M/M/c queue (Erlang C) with 2 s mean service time, vs load; dashed: one server (M/M/1). Simplification: FIFO, exponential arrivals and service, each server handles one request at a time; a real LLM server batches',
  in:[{k:'c',l:'Servers',min:1,max:16,step:1,v:1},{k:'r',l:'Load',min:.1,max:.98,step:.02,v:.9,f:r=>r.toFixed(2)}],
  x:{min:0,max:1,l:'load (share of capacity in use)',t:[0,.25,.5,.75,1]},y:{min:0,max:130,l:'s',t:[0,60,120]},
- d:V=>{const xs=rng(0,.98,50),o=[{k:'hy',y:10,l:'target 10 s',c:'hot'}];if(V.c>1)o.push({k:'line',p:xs.map(r=>[r,C10Q9(1,r)]).filter(q=>q[1]<=125),c:'mut',dash:1,l:'1 server'});
+ d:V=>{const xs=rng(0,.98,50),o=[{k:'hy',y:15,l:'target 15 s',c:'hot'}];if(V.c>1)o.push({k:'line',p:xs.map(r=>[r,C10Q9(1,r)]).filter(q=>q[1]<=125),c:'mut',dash:1,l:'1 server'});
   o.push({k:'line',p:xs.map(r=>[r,C10Q9(V.c,r)]).filter(q=>q[1]<=125),c:2,l:V.c+(V.c>1?' servers':' server')},{k:'dot',x:V.r,y:Math.min(C10Q9(V.c,V.r),130),c:2});return o},
- out:V=>{const p=C10Q9(V.c,V.r),q=C10Q9(1,V.r);let m=0;for(let r=.01;r<.999;r+=.01)if(C10Q9(V.c,r)<=10)m=r;return`${V.c} server${V.c>1?'s':''} at load ${V.r.toFixed(2)}: p95 <b>${nf(p,1)} s</b>${V.c>1?` (1 server: ${nf(q,1)} s)`:''} → ${ok(p>10?'over the 10 s target':'within target',p<=10)} · max load within target: <b>${nf(m,2)}</b>`}},
-fx:`First split the latency into queue wait, time to first token and time per output token. Here only the queue wait grows, which points at load, not at the model. Queueing explains the shape: near full load waiting time explodes, so going from load 0.8 to 0.9 doubles it ${K(1)}. So you cap batch tokens and use chunked prefill, route easy requests to the small model, cache prefixes, and autoscale on queue length before load reaches 0.8. In the plot, add servers and see how much higher the load can go.`,
-say:"If p95 spikes only at peak while time per token stays flat, I look at the queue, because near full load the waiting time explodes. Then I'd autoscale on queue length, route easy traffic to a smaller model and chunk long prefills.",
+ out:V=>{const p=C10Q9(V.c,V.r),q=C10Q9(1,V.r);let m=0;for(let r=.01;r<.999;r+=.01)if(C10Q9(V.c,r)<=15)m=r;return`${V.c} server${V.c>1?'s':''} at load ${V.r.toFixed(2)}: p95 <b>${nf(p,1)} s</b>${V.c>1?` (1 server: ${nf(q,1)} s)`:''} → ${ok(p>15?'over the 15 s target':'within target',p<=15)} · max load within target: <b>${nf(m,2)}</b>`}},
+fx:`First split the latency into queue wait, prefill and time per output token. Here only the queue wait grows, which points at load, not at the model: going from load 0.8 to 0.9 doubles the total time ${K(1)}. So lower the load per server: add replicas before the evening peak, autoscale on queue length, route easy requests to the small model and cache prefixes. Chunked prefill is for the other case, when time per token jumps (12.1). In the plot, one server meets the 15 s target only below load 0.6; add servers and see how much higher it can go.`,
+say:"If p95 spikes only at peak while time per token stays flat, it is the queue: near full load the wait explodes. I'd add replicas before the peak, autoscale on queue length, route easy traffic to a smaller model, and cap the queue so extra requests fail fast.",
 code:{src:`import numpy as np
 np.random.seed(0)
 n, service = 200_000, 2.0      # mean seconds each

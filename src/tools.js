@@ -18,7 +18,7 @@ let IDX=null;
 const strip=s=>String(s??'').replace(/ ?<i class="kn"[^>]*>\d<\/i>/g,'').replace(/<[^>]+>/g,' ').replace(/ ([,.;:)])/g,'$1').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&\w+;/g,' ').replace(/\s+/g,' ').trim();
 const words=v=>typeof v==='string'?[v]:Array.isArray(v)?v.flatMap(words):v&&typeof v==='object'?Object.values(v).flatMap(words):[];
 function buildIndex(){return SEQ.map(x=>{const[,k,a]=x.h.split('/');let body='',code='';
- if(k==='c'){const c=LES[a].cs[x.j];body=[c.one,c.num&&c.num.h,c.fx,c.say,...((c.fig&&c.fig.n)||[]).map(n=>n[3]+' '+(n[4]||''))].filter(Boolean).join(' · ');code=c.code?plain(c.code.src):''}
+ if(k==='c'){const c=LES[a].cs[x.j];body=[c.one,c.an&&c.an.alt,c.num&&c.num.h,c.fx,c.say,...((c.fig&&c.fig.n)||[]).map(n=>n[3]+' '+(n[4]||''))].filter(Boolean).join(' · ');code=c.code?plain(c.code.src):''}
  else if(k==='o')body=x.mod.intro;
  else if(k==='x')body=EX[a].q+' · '+words(EX[a].s).join(' · ');
  else if(k==='p')body=PR[a].brief+' · '+PR[a].stages.map(s=>s.q).join(' · ');

@@ -11,8 +11,7 @@ LES[9]={t:'RAG: retrieval-augmented generation',
 cs:[
 {t:'Index offline, answer online',
 one:`An LLM has never seen your company's documents, so you hand it the right pieces with each question. Offline, you split the documents into chunks and embed them ${K(1)}, then store the vectors in an index ${K(2)}. Online, the retriever fetches the nearest chunks ${K(3)} and the LLM answers from them ${K(4)}.`,
-fig:{c:3,r:2,g:[['Offline · when documents change',0,0,2,0],['Online · per question',0,1,2,1]],n:[['docs',0,0,'Documents','help pages, PDFs','','data'],['emb',1,0,'Chunk + embed','embedding model','on','fn',1],['idx',2,0,'Vector index','one vector per chunk','on','db',2],['user',0,1,'User','asks a question','on','user'],['ret',1,1,'Retriever','embed query, top 5','on','svc',3],['llm',2,1,'LLM','answers from chunks','on','model',4]],
- e:[['docs','emb','off'],['emb','idx','off'],['user','ret','go'],['ret','idx','both',0,'nearest chunks'],['ret','llm','go',0,'question + chunks']]},
+an:FIG.rag,
 num:{h:'Re-embed 1M chunks × 300 tokens = 300M tokens ≈ $6 at $0.02 per 1M tokens',il:1},
 fx:`A quiet failure comes from upgrading the embedding model. New questions are embedded with the new model, but the chunk vectors in the index ${K(2)} still come from the old one. The two no longer match, so retrieval returns poor chunks without any error. Store the model version with each vector and re-embed the whole index when it changes. In the key number's example, that costs about $6.`,
 code:{src:`import zlib
@@ -42,16 +41,14 @@ def embed(texts, dim=256):   # stand-in text encoder
 
 {t:'Chunking: size and overlap',
 one:`Documents are split into fixed-size chunks ${K(1)} before they are embedded, and the size is a trade-off. A chunk that is too small can cut the answer ${K(2)} in half, while one that is too big buries it among other topics. A small overlap between neighbouring chunks protects the cuts.`,
-fig:{c:3,r:2,n:[['doc',0,.5,'Document','10,000 tokens','','data'],['c1',1,0,'Chunk 1','tokens 0–299','on','data',1],['c2',1,1,'Chunk 2','tokens 250–549','on','data',1],['ans',2,.5,'Answer span','80 tokens, whole?','on','data',2]],
- e:[['doc','c1','off'],['doc','c2','off'],['c1','ans','go'],['c2','ans','go']]},
-num:{h:`Size 300, overlap 50 → step 250 → ⌈9,950 / 250⌉ = 40 chunks ${K(1)}`,calc:1},
-plot:{alt:'The answer is one contiguous span at a uniformly random position; left: chance it lies whole in one chunk, and the share of that chunk it fills; right: chunks per 10,000-token document (index size). Exact for that assumption; overlap is capped at half a chunk',
- in:[{k:'c',l:'Chunk size',min:100,max:2000,step:50,v:300,u:' tok'},{k:'o',l:'Overlap',min:0,max:200,step:10,v:50,u:' tok'},{k:'a',l:'Answer length',min:20,max:400,step:10,v:80,u:' tok'}],
- x:{min:100,max:2000,l:'chunk size (tokens)',t:[100,500,1000,1500,2000]},y:{min:0,max:100,l:'%',t:[0,50,100]},y2:{min:0,max:120,l:'chunks / doc',t:[0,60,120]},
- d:V=>{const xs=rng(100,2000,96);return[{k:'line',p:xs.map(c=>[c,C09.whole(c,V.o,V.a)]),c:2,l:'answer whole'},{k:'line',p:xs.map(c=>[c,Math.min(1,V.a/c)*100]),c:3,l:'answer share'},
-  {k:'line',p:C09.cut(xs.map(c=>[c,C09.n(c,V.o)]),120),c:1,ax:2,dash:1,w:1.6},{k:'vx',x:V.c,c:'ac'}]},
+an:FIG.cuts,
+num:{h:`A 10,000-token document becomes 40 chunks ${K(1)}`,
+ f:TX`chunks = ⌈\frac{length − overlap}{size − overlap}⌉ = ⌈\frac{10,000 − 50}{300 − 50}⌉ = 40`,calc:1},
+plot:{alt:'The answer is one contiguous span at a uniformly random position; left: chance it lies whole in one chunk, and the share of that chunk it fills. Exact for that assumption; overlap is capped at half a chunk',
+ fix:{a:80},in:[{k:'c',l:'Chunk size',min:100,max:2000,step:50,v:300,u:' tok'},{k:'o',l:'Overlap',min:0,max:200,step:10,v:50,u:' tok'}],
+ x:{min:100,max:2000,l:'chunk size (tokens)',t:[100,500,1000,1500,2000]},y:{min:0,max:100,l:'%',t:[0,50,100]}, d:V=>{const xs=rng(100,2000,96);return[{k:'line',p:xs.map(c=>[c,C09.whole(c,V.o,V.a)]),c:2,l:'answer whole'},{k:'line',p:xs.map(c=>[c,Math.min(1,V.a/c)*100]),c:3,l:'answer share'},{k:'vx',x:V.c,c:'ac'}]},
  out:V=>{const w=C09.whole(V.c,V.o,V.a),s=Math.min(1,V.a/V.c)*100,n=C09.n(V.c,V.o),n0=C09.n(V.c,0);return`Answer whole <b>${nf(w)}%</b> · fills <b>${nf(s)}%</b> of its chunk · <b>${nf(n)}</b> chunks per 10k-token doc (${nf(n0)} with no overlap) → ${ok(w<80?'answers get cut':s<10?'answer buried in noise':'balanced',w>=80&&s>=10)}`}},
-fx:`One limit is easy to overlook. Embedding models have an input limit, often 256 to 512 tokens, and a longer chunk is cut without a warning, so its tail is never found. Keep chunks under that limit, and split on headings and paragraphs before falling back to a fixed size. In the plot, grow the chunk size and watch the answer stay whole more often while it fills less of the chunk.`,
+fx:`One limit is easy to overlook. Embedding models have an input limit, 256 to 512 tokens for many open ones, and a longer chunk is cut without a warning, so its tail is never found. Keep chunks under that limit, and split on headings and paragraphs before falling back to a fixed size. In the plot, grow the chunk size and watch the answer stay whole more often while it fills less of the chunk.`,
 code:{src:`import numpy as np
 
 1|# chunks: 300 tokens, each overlapping the last by 50
@@ -75,16 +72,15 @@ doc = list(range(10_000))      # 10,000 token ids
 
 {t:'Pack the context: k and the budget',
 one:`More chunks in the prompt raise the chance that the answer is there. But every chunk costs tokens ${K(2)}, and models use facts in the middle of a long context less well. So you add chunks best first and stop when the next one would break a token budget ${K(1)}.`,
-fig:{c:3,r:2,n:[['rr',0,0,'Ranked chunks','50, after rerank','on','data'],['pack',1,0,'Pack context','≤ 1,500 tokens','on','fn',1],['llm',2,0,'LLM','answer + citations','on','model'],['cost',1,1,'Token cost','per question','on','metric',2]],
- e:[['rr','pack','go',0,'best first'],['pack','llm','go',0,'top chunks'],['pack','cost','go']]},
+an:FIG.pack,
 num:{h:'Facts in the middle of a long context are used worse than at the start or end',src:['Lost in the Middle','https://arxiv.org/abs/2307.03172']},
 plot:{alt:'Illustrative: 90% of questions have the needed chunk among the 50 candidates; its rank is geometric (p = 0.12 without, 0.45 with a reranker); chunks go in best first. The model uses the needed chunk 92% of the time at the start or end, up to 20 points less in the middle, and 0.8 points less per extra chunk. Cost: 300-token chunks + 500 tokens, $3 per 1M input tokens',
  in:[{k:'k',l:'Chunks kept',min:1,max:20,step:1,v:5},{k:'q',l:'Reranker',opts:[[.12,'off'],[.45,'on']],v:1}],
  x:{min:1,max:20,l:'chunks kept in the prompt (k)',t:[1,5,10,15,20]},y:{min:0,max:100,l:'%',t:[0,50,100]},y2:{min:0,max:40,l:'$ / 1k q',t:[0,20,40]},
  d:V=>{const xs=rng(1,20,20),b=C09.best(V.q);return[{k:'line',p:xs.map(k=>[k,90*(1-(1-V.q)**k)]),c:1,dash:1,w:1.6,l:'chunk in prompt'},{k:'line',p:xs.map(k=>[k,C09.acc(k,V.q)]),c:'ac',l:'answered right'},
   {k:'line',p:xs.map(k=>[k,(k*300+500)*3/1000]),c:2,ax:2,l:'cost'},{k:'vx',x:b,c:'mut',l:'best k'},{k:'dot',x:V.k,y:C09.acc(V.k,V.q),c:'ac'},{k:'dot',x:V.k,y:(V.k*300+500)*3/1000,ax:2,c:2}]},
- out:V=>{const r=90*(1-(1-V.q)**V.k),t=V.k*300+500,b=C09.best(V.q);return`k = ${V.k}: needed chunk in the prompt <b>${nf(r)}%</b>, answered right <b>${nf(C09.acc(V.k,V.q))}%</b> · $${nf(t*3/1000,2)} per 1k questions · best k = <b>${b}</b> (${nf(C09.acc(b,V.q))}%)`}},
-fx:`Stuffing 20 chunks into the prompt feels safe, since the answer is surely in there somewhere. But cost and latency grow with every chunk, and models often miss facts buried in the middle. Keep the top few that fit the budget, with the best chunk first. In the plot, turn the reranker off and the best k jumps from 8 to 20, because the needed chunk now sits lower in the list.`,
+ out:V=>{const r=90*(1-(1-V.q)**V.k),t=V.k*300+500,b=C09.best(V.q);return`Toy model, not from the paper: k = ${V.k}, needed chunk in the prompt <b>${nf(r)}%</b>, answered right <b>${nf(C09.acc(V.k,V.q))}%</b> · $${nf(t*3/1000,2)} of input per 1k questions · best k = <b>${b}</b> (${nf(C09.acc(b,V.q))}%)`}},
+fx:`Stuffing 20 chunks into the prompt feels safe, since the answer is surely in there somewhere. But cost and latency grow with every chunk, and models often miss facts buried in the middle. Keep the top few that fit the budget, with the best chunk first. In the plot, turn the reranker off: in this toy model the best k moves from 8 to 20, because the needed chunk now sits lower in the list.`,
 code:{src:`import numpy as np
 np.random.seed(0)
 
@@ -106,18 +102,18 @@ n_tok = np.random.randint(150, 450, 50)
 2|print(round(tokens * 3e-3, 2))  # $5.85 per 1k`}},
 
 {t:'Retrieval error or generation error?',
-one:`A wrong answer from a RAG system comes from one of two places. Either retrieval missed the right chunk ${K(1)}, or the chunk was there and the LLM did not stick to it ${K(2)}. You check retrieval first, and the answer tells you which part of the system to fix ${K(3)}.`,
-fig:{c:3,r:3,n:[['bad',0,0,'Wrong answer','from a golden set','hot','metric'],['hit',1,0,'Gold chunk in?','in top 5? recall@5','on','fn',1],['re',2,0,'Retrieval error','chunking, index','hot','svc',3],['faith',1,1,'Claims backed?','faithfulness','on','fn',2],['ge',2,1,'Generation error','prompt, model','hot','model',3],['dis',1,2,'Faithful, wrong','distractor, bad label','hot','data',3]],
- e:[['bad','hit','go'],['hit','re','go',0,'no'],['hit','faith','go',0,'yes'],['faith','ge','go',0,'no'],['faith','dis','go',0,'yes']]},
-num:{h:'Faithfulness = claims supported by the context ÷ all claims in the answer',src:['RAGAS paper','https://arxiv.org/abs/2309.15217']},
-plot:{alt:'What a golden set of n questions measures: the spread (normal approximation) of the measured share of retrieval misses and of generation misses (faithful-but-wrong counted as generation), around the true shares. 20% of questions are still answered right without the gold chunk; illustrative',
- in:[{k:'r',l:'Recall@5',min:50,max:100,step:5,v:80,u:'%'},{k:'g',l:'Correct when gold is in',min:50,max:100,step:5,v:85,u:'%'},{k:'n',l:'Golden set',opts:[[50,'50 q'],[200,'200 q'],[1000,'1,000 q']],v:1}],
+one:`A wrong answer from a RAG system usually comes from one of two places. Either retrieval missed the right chunk ${K(1)}, or the chunk was there and the LLM did not stick to it ${K(2)}. You check retrieval first, and the answer tells you which part of the system to fix ${K(3)}.`,
+an:FIG.ragcases,
+num:{h:`Two numbers tell you which half to fix: recall@5 ${K(1)} and faithfulness ${K(2)}`,
+ f:TX`faithfulness = \frac{\text{claims the context supports}}{\text{all claims in the answer}}`,src:['RAGAS paper','https://arxiv.org/abs/2309.15217']},
+plot:{alt:'What a golden set of n questions measures: the spread (normal approximation) of the measured share of retrieval misses and of generation misses (faithful-but-wrong counted as generation), around the true shares. A question without its gold chunk counts as a retrieval miss; illustrative',
+ fix:{g:85},in:[{k:'r',l:'Recall@5',min:50,max:100,step:5,v:80,u:'%'},{k:'n',l:'Golden set',opts:[[50,'50 q'],[200,'200 q'],[1000,'1,000 q']],v:1}],
  x:{min:0,max:50,l:'share of all questions (%)',t:[0,10,20,30,40,50]},y:{min:0,max:1.1,hide:1},
- d:V=>{const R=(1-V.r/100)*.8,G=V.r/100*(1-V.g/100),X=rng(0,50,201);return[{k:'area',p:X.map(x=>[x,C09.sh(Math.max(R,.001),V.n,x)]),c:1},{k:'area',p:X.map(x=>[x,C09.sh(Math.max(G,.001),V.n,x)]),c:2},
+ d:V=>{const R=1-V.r/100,G=V.r/100*(1-V.g/100),X=rng(0,50,201);return[{k:'area',p:X.map(x=>[x,C09.sh(Math.max(R,.001),V.n,x)]),c:1},{k:'area',p:X.map(x=>[x,C09.sh(Math.max(G,.001),V.n,x)]),c:2},
   {k:'txt',x:100*R,y:1.03,l:'retrieval',c:1,a:R>=G?'start':'end'},{k:'txt',x:100*G,y:1.03,l:'generation',c:2,a:R>=G?'end':'start'}]},
- out:V=>{const R=(1-V.r/100)*.8,G=V.r/100*(1-V.g/100),e=p=>nf(164.5*Math.sqrt(p*(1-p)/V.n),1),w=100*Phi(-Math.abs(R-G)/Math.sqrt((R+G-(R-G)**2)/V.n));
+ out:V=>{const R=1-V.r/100,G=V.r/100*(1-V.g/100),e=p=>nf(164.5*Math.sqrt(p*(1-p)/V.n),1),w=100*Phi(-Math.abs(R-G)/Math.sqrt((R+G-(R-G)**2)/V.n));
   return`Misses: retrieval <b>${nf(100*R)}% ± ${e(R)}</b>, generation <b>${nf(100*G)}% ± ${e(G)}</b> (90%) → fix ${R>=G?'retrieval':'generation'} first; on ${nf(V.n)} questions the order comes out wrong <b>${w<.1?'under 0.1':nf(w,w<1?1:0)}%</b> of the time`}},
-fx:`If you only track end-to-end accuracy, every drop looks the same, and a prompt change gets blamed for what was really an index bug. So log the retrieved chunk ids with every answer, and report recall@5 and faithfulness as separate numbers. The golden set also has to be big enough: in the plot, shrink it to 50 questions and see how often it points you at the wrong fix.`,
+fx:`If you only track end-to-end accuracy, a prompt change gets blamed for what was really an index bug. So log the retrieved chunk ids with every answer, and report recall@5 and faithfulness separately. If both are fine and the answer is still wrong, as in row 3, the source is wrong or out of date, or the answer misses the question. In the plot, shrink the golden set to 50 questions and see how often it points you at the wrong fix.`,
 code:{src:`import numpy as np
 
 gold = np.array([7, 3, 9, 4, 2])     # gold chunk ids
@@ -144,14 +140,13 @@ top5 = np.array([[7, 1, 2, 0, 5], [8, 6, 1, 0, 5],
 
 {t:'Nothing relevant? Say so',
 one:`Retrieval always returns k chunks, even when none of them holds the answer, and the LLM then improvises from whatever it got. A threshold ${K(2)} on the top retrieval score ${K(1)} lets the system say "I don't know" instead.`,
-fig:{c:3,r:2,n:[['ret',0,0,'Retriever','top score 0.48','on','svc',1],['gate',1,0,'Score ≥ 0.5?','threshold','on','fn',2],['llm',2,0,'LLM','answers from chunks','','model'],['idk',2,1,'Abstain','"I don\'t know"','on','fn']],
- e:[['ret','gate','go'],['gate','llm','go',0,'yes'],['gate','idk','go',0,'no']]},
-num:{h:'Threshold 0.50 → answers ≈ 93% of answerable, abstains on ≈ 73% of the rest',il:1},
+an:FIG.gate,
+num:{h:'Threshold 0.50 answers 93% of the answerable questions and stops 73% of the others',il:1},
 plot:{alt:'Top retrieval score for questions with and without an answer in the index; Normal, sd 0.08, illustrative',in:[{k:'t',l:'Threshold',min:.3,max:.75,step:.01,v:.5,f:r=>r.toFixed(2)},{k:'m',l:'No-answer mean',opts:[[.35,'0.35'],[.45,'0.45'],[.55,'0.55']],v:1}],
  x:{min:.2,max:.9,l:'top cosine similarity',t:[.2,.4,.6,.8]},y:{hide:1},
- d:V=>{const xs=rng(.2,.9,141);return[{k:'area',p:xs.map(x=>[x,npdf(x,.62,.08)]),c:1},{k:'area',p:xs.map(x=>[x,npdf(x,V.m,.08)]),c:'hot',op:.45},{k:'vx',x:V.t,l:'threshold',c:2}]},
+ d:V=>{const xs=rng(.2,.9,141);return[{k:'area',p:xs.map(x=>[x,npdf(x,.62,.08)]),c:1},{k:'area',p:xs.map(x=>[x,npdf(x,V.m,.08)]),c:'hot',op:.45},{k:'vx',x:V.t,l:'threshold',c:2},{k:'txt',x:V.m-.1,y:3,l:'no answer',a:'end',c:'hot'},{k:'txt',x:.72,y:3,l:'has answer',a:'start',c:1}]},
  out:V=>{const a=(1-Phi((V.t-.62)/.08))*100,b=Phi((V.t-V.m)/.08)*100;return`Answers <b>${nf(a)}%</b> of answerable questions · abstains on <b>${nf(b)}%</b> of the others (red)`}},
-fx:`The hard part is picking the number. Cosine scores shift with the embedding model and the domain, so a fixed threshold of 0.5 drifts. Tune it on labelled answerable and unanswerable questions, and prefer reranker scores when you have them, because they separate the two groups better. In the plot, move the no-answer mean up to 0.55 and see that no threshold keeps both rates high.`,
+fx:`The hard part is picking the number. Cosine scores shift with the embedding model and the domain, so tune the threshold on labelled answerable and unanswerable questions, and prefer reranker scores, because they separate the two groups better. Add a second gate in the prompt: answer only from the chunks, else say “I don’t know”. In the plot, move the no-answer mean up to 0.55 and see that no threshold keeps both rates high.`,
 code:{src:`import numpy as np
 rng = np.random.default_rng(0)
 
@@ -166,11 +161,10 @@ rng = np.random.default_rng(0)
 
 {k:1,t:'Case: the bot quotes an old policy',
 one:'A support assistant tells customers that refunds close after 14 days. The policy changed to 30 days last month and the help page was updated, yet the bot still quotes the old rule.',
-fig:{c:3,r:2,g:[['Offline',0,0,2,0]],n:[['doc',0,0,'Refund page','v1: 14 d, v2: 30 d','on','data'],['job',1,0,'Index job','adds, never deletes','hot','fn'],['idx',2,0,'Vector index','5 v1 chunks + 1 v2','hot','db',1],['user',0,1,'User','refund window?','on','user'],['ret',1,1,'Retriever','v2 ranks 6th','on','svc',2],['llm',2,1,'LLM','faithful to v1','on','model']],
- e:[['doc','job','off'],['job','idx','off'],['user','ret','go'],['ret','idx','both'],['ret','llm','go',0,'5 old chunks']]},
+an:FIG.stale,
 num:{h:'Recall@5 for this question: 0 of 1 (the 30-day chunk ranks 6th)',calc:1},
-fx:`The answer matches its context, so the LLM is not the problem. You check the logged chunk ids first, because they show what the model actually read: five chunks of the old policy ${K(1)}, with the 30-day chunk in 6th place, just outside the top 5 ${K(2)}. Then you ask why old chunks are still there, and find that the index job adds chunks but never deletes old ones. The fix is to upsert by document id and add a metadata filter on the latest version. To keep it fixed, add the question to the golden set and alert on recall@5.`,
-say:"I'd first check the retrieved chunks. The answer matched its context, so generation was fine, but five stale chunks of the old policy pushed the new one out. I'd upsert by document id, filter on the latest version, and add the question to the golden set.",
+fx:`The answer matches its context, so the LLM is not the problem. The logged chunk ids show what the model read: five chunks of the old policy ${K(1)}, with the 30-day chunk in 6th place, just outside the top 5. The index job adds chunks but never deletes old ones. So when a document changes, delete all its chunks, then insert the new ones, and filter on the latest version ${K(2)}. A second metadata filter, on the user's access rights, controls who may read what. To keep it fixed, add the question to the golden set and alert on recall@5.`,
+say:"I'd first check the retrieved chunks. The answer matched its context, so generation was fine; five stale chunks pushed the new one out. I'd replace all chunks of a document when it changes, filter on the latest version, and add the case to the golden set.",
 code:{src:`import numpy as np
 
 1|# vector index: 5 old v1 chunks + 1 new v2 chunk (5)

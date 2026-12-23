@@ -6,7 +6,7 @@ const TERMS=[
 ['feature stores?','Keeps feature values for training (offline, with history) and serves the latest ones by key at request time (online).'],
 ['feature jobs?','An offline job that computes features from raw data on a schedule and writes them to the feature store.'],
 ['model servers?','A service that loads a trained model and returns scores for the inputs it gets.'],
-['ranking services?|rankers?','The ranking model, or the service around it that gathers candidates and features, gets scores and sorts the results.'],
+['ranking services?|rankers?','The service that gathers candidates and features, asks a model for scores and sorts the results. Some teams call the model itself the ranker.'],
 ['vector index|ANN index','An index of vectors that finds the nearest ones to a query vector fast.'],
 ['train/serve skew','A feature is computed one way in training and another way in serving, so the live model sees different numbers.'],
 ['tail latency','The slow end of the response times, e.g. the p99.'],
@@ -18,14 +18,14 @@ const TERMS=[
 ['QPS','Queries (requests) per second.'],
 ['fan-out','One request calls many servers at the same time.'],
 ['shards?','One part of a dataset or index that is split across machines.'],
-['hedged requests?','If a call is slow, send a copy to another replica and use whichever answers first.'],
+['hedged requests?|hedges?','If a call is slow, send a copy to another replica and use whichever answers first.'],
 ['garbage-collection pause','The runtime briefly stops the program to free memory.'],
 ['timeouts?','The longest you wait for a call before giving up.'],
 ['fallbacks?','A simpler answer used when the main one fails or is too slow, e.g. a list of popular items.'],
 ['headroom','Spare time or capacity kept free for surprises.'],
 ['multi-get','Read many keys in one call instead of one call per key.'],
 ['gateway','The entry service: checks the user and routes the request.'],
-['re-rank(?:ing)?','A last step that reorders the scored list, e.g. for diversity or business rules (not the cross-encoder reranker, ch. 6).'],
+['re-rank(?:ing)?','A last step that reorders the scored list, e.g. for diversity or business rules (not the cross-encoder reranker, ch. 8).'],
 ['retrieval','The cheap first step: fetch the few items or documents most likely to be relevant, out of all of them.'],
 ['candidates?','The items kept by retrieval for the expensive model to score.'],
 ['recall@(?:\d+|k)','Of the items that are really relevant, the share found in the top k.'],
@@ -92,10 +92,6 @@ const KIND={user:'User or app: where a request starts.',svc:'Service: runs code 
 const nodeTip=(t,kind)=>[KIND[kind],termDef(t)].filter(Boolean).join(' ');
 
 const FST=[['clar','Clarify'],['met','Metrics'],['data','Data'],['feat','Features'],['model','Model'],['serve','Serving'],['mon','Monitoring']];
-const FID=FST.map(x=>x[0]);
 const FMIN=[5,5,5,5,7,8,5];
-const frameFig=(sub,st,fl)=>({c:7,r:2,nw:112,minc:62,n:FST.map((x,i)=>[x[0],i,0,x[1],sub?sub[i]:FMIN[i]+' min',st?st[i]:'on']),
- e:[...FID.slice(1).map((id,i)=>[FID[i],id,fl?fl[i]:'go']),['mon','data',fl?fl[6]:'go',-150]]});
 const REQF={c:5,r:3,n:[['app',0,1,'App','user','','user'],['gw',1,1,'Gateway','auth · A/B','','svc'],['svc',2,1,'Ranker','coordinates','','svc'],['retr',3,0,'Retrieval','BM25 + ANN','','svc'],['fs',3,1,'Feature store','online KV','','db'],['model',3,2,'Model server','GBDT','','model'],['stream',4,0,'Feature jobs','batch · stream','','fn'],['db',4,1,'Orders DB','SQL','','db']],
  e:[['app','gw'],['gw','svc'],['svc','retr'],['svc','fs'],['svc','model'],['stream','fs'],['fs','db']]};
-const MIN_BAR=items=>({u:'min',budget:45,tl:'Total',items});

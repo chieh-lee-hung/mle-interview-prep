@@ -17,21 +17,20 @@ const C16=(()=>{const D={"xtr":[-1.0,-0.857,-0.714,-0.571,-0.429,-0.286,-0.143,0
 /* early stopping on a noisy validation curve: the code's curve + noise of sd 0.5/√rows (each epoch measured on a fresh sample), 1,000 runs */
 const C16ES=(()=>{const NZ={},RS={},T=C16.H.map(r=>r[1]),mn=Math.min(...T);
  const nz=n=>NZ[n]||(NZ[n]=(()=>{const r=rnd(n*7+1),s=.5/Math.sqrt(n);return[...Array(1000)].map(()=>T.map(t=>t+s*gauss(r)))})());
- return{T,mn,nz,run:(n,p)=>{const k=n+'_'+p;if(RS[k])return RS[k];const h=Array(40).fill(0),st=[],ex=[];
+ return{T,mn,nz,one:(c,p)=>{let b=1/0,be=0;for(let e=1;e<=40;e++){const v=c[e-1];if(v<b){b=v;be=e}else if(e-be>=p)return[be,e]}return[be,40]},run:(n,p)=>{const k=n+'_'+p;if(RS[k])return RS[k];const h=Array(40).fill(0),st=[],ex=[];
   for(const c of nz(n)){let b=1/0,be=0,s=40;for(let e=1;e<=40;e++){const v=c[e-1];if(v<b){b=v;be=e}else if(e-be>=p){s=e;break}}h[be-1]++;st.push(s);ex.push(T[be-1]-mn)}
-  return RS[k]={h:h.map((c,i)=>[i+1,c/10]),stop:qtl(st,.5),early:st.filter(x=>x<10).length/10,ex:ex.reduce((a,b)=>a+b,0)/1000}}}})();
+  return RS[k]={bad:ex.filter(x=>x>.01).length/10,h:h.map((c,i)=>[i+1,c/10]),stop:qtl(st,.5),early:st.filter(x=>x<10).length/10,ex:ex.reduce((a,b)=>a+b,0)/1000}}}})();
 LES[16]={t:'Overfitting and loss curves',
 cs:[
 {t:'Underfitting and overfitting',
 one:`A model can be too simple to follow the pattern, or so flexible that it follows the noise too. To see both, fit polynomials of rising degree ${K(1)} to 15 noisy points. Training error ${K(2)} only ever falls, but validation error ${K(3)} falls and then rises again.`,
-fig:{c:3,r:2,n:[['tr',0,0,'Training set','15 noisy points','on','data'],['fit',1,0,'Fit degree d','least squares','on','fn',1],['te',2,0,'Training error','on seen points','on','metric',2],['va',0,1,'Validation set','200 new points','on','data'],['ve',2,1,'Validation error','on new points','on','metric',3]],
- e:[['tr','fit','off'],['fit','te','off'],['fit','ve','off'],['va','ve','off']]},
-num:{h:`Degree 5: validation ${K(3)} 0.135. Degree 14 hits all 15: training ${K(2)} 0.000, validation 9.07`,il:1},
-plot:{alt:'The data of the code: 15 training points from sin(3x) plus noise (σ = 0.3), and the least-squares polynomial of the chosen degree. Dashed: the true sin(3x).',in:[{k:'d',l:'Degree',min:1,max:14,step:1,v:3}],
- x:{min:-1,max:1,l:'x',t:[-1,-.5,0,.5,1]},y:{min:-2,max:2,t:[-2,-1,0,1,2]},
- d:v=>[{k:'line',p:C16.xs.map(x=>[x,Math.sin(3*x)]),c:'mut',dash:1},{k:'line',p:C16.xs.map((x,i)=>[x,C16.fit[v.d-1][i]]),c:1,w:2.4},...C16.xtr.map((x,i)=>({k:'dot',x,y:C16.ytr[i],c:2,r:4}))],
- out:v=>{const[tr,va]=C16.err[v.d-1];return`Degree ${v.d}: training <b>${nf(tr,3)}</b> · validation <b>${nf(va,3)}</b> → ${tr>.15?ok('underfitting: both high',0):va>.2?ok('overfitting: it fits the noise',0):ok(v.d===5?'lowest validation error':'about right',1)}`}},
-fx:`A flexible model trained on few rows learns the noise, and its training error then looks perfect. Slide the degree to 14: the curve passes through every point, yet validation error is 9.07. So you choose the complexity by validation error ${K(3)}, never by training error ${K(2)}. If you need the flexible model, add rows or regularize it instead.`,
+an:FIG.degrees,
+num:{h:`Pick degree 5: lowest validation error ${K(3)}, not lowest training error ${K(2)}`,calc:1},
+plot:{alt:'Mean squared error of the polynomials of the code by degree (log scale): training error falls to 0 at degree 14, validation error is lowest at degree 5 and explodes at 13 and 14',in:[{k:'d',l:'Degree',min:1,max:14,step:1,v:5}],
+ x:{min:1,max:14,l:'degree of the polynomial',t:[1,5,10,14]},y:{min:.01,max:10,log:1,l:'error',t:[[.01,'0.01'],[.1,'0.1'],[1,'1'],[10,'10']]},
+ d:v=>{const E=C16.err;return[{k:'vx',x:v.d,c:'mut'},{k:'line',p:E.map((e,i)=>[i+1,e[0]]).filter(q=>q[1]>=.01),c:2,l:'training'},{k:'line',p:E.map((e,i)=>[i+1,e[1]]),c:3,w:2.4,l:'validation'},{k:'dot',x:v.d,y:Math.max(.01,E[v.d-1][0]),c:2},{k:'dot',x:v.d,y:E[v.d-1][1],c:3}]},
+ out:v=>{const[tr,va]=C16.err[v.d-1];return`Degree ${v.d}: training <b>${nf(tr,3)}</b> · validation <b>${nf(va,3)}</b> → ${tr>.15?ok('underfitting: both high',0):v.d>7?ok('overfitting: training error falls, validation error rises',0):ok(v.d===5?'lowest validation error':'close to the lowest',1)}`}},
+fx:`A flexible model trained on few rows learns the noise, and its training error then looks perfect. At degree 14 the curve passes through every point, yet validation error is 9.07. So you choose the complexity by validation error ${K(3)}, never by training error ${K(2)}. If you need the flexible model, add rows or regularize it instead.`,
 code:{src:`import numpy as np
 rng = np.random.default_rng(0)
 f = lambda x: np.sin(3 * x)              # the truth
@@ -55,29 +54,17 @@ for d in [1, 5, 14]:
 
 {t:'Reading train and validation curves',
 one:'Training loss alone cannot show overfitting, because it keeps falling either way. So you log training and validation loss every epoch and read the two shapes together. If training falls while validation rises, the model overfits from the validation minimum on.',
-fig:{c:2,r:4,n:[['q1',0,0,'Both high, flat','train ≈ validation','','metric'],['a1',1,0,'Underfitting','bigger model, longer','on','fn'],['q2',0,1,'Validation rises','train still falls','hot','metric'],['a2',1,1,'Overfitting','stop early, regularize','hot','fn'],['q3',0,2,'Jumps, or NaN','no downward trend','','metric'],['a3',1,2,'LR too high','or a bug: lower, clip','on','fn'],['q4',0,3,'Val below train','for the whole run','','metric'],['a4',1,3,'Check first','dropout, leak, split','on','fn']],
- e:[['q1','a1','go'],['q2','a2','go'],['q3','a3','go'],['q4','a4','go']]},
-num:{h:'Gap = val − train loss; stop at the validation minimum, not when the gap first grows',calc:1},
-plot:{alt:'Illustrative shapes of training (grey, dashed) and validation (accent) loss per epoch.',in:[{k:'s',l:'Pattern',opts:[['H','healthy'],['O','overfitting'],['U','underfitting'],['L','LR too high'],['V','val < train'],['N','noisy val'],['D','diverges'],['F','flat']],v:0}],
- x:{min:1,max:40,l:'epoch',t:[1,10,20,30,40]},y:{min:0,max:1.6,l:'loss',t:[0,.4,.8,1.2,1.6]},
- d:v=>{const p=C16.cur(v.s),o=[{k:'line',p:p.map(r=>[r[0],r[1]]),c:'mut',dash:1,l:'train'},{k:'line',p:p.map(r=>[r[0],r[2]]),c:'ac',w:2.4,l:'validation'}];
-  if(v.s==='O'){const b=C16.best(p.map(r=>r[2]));o.push({k:'vx',x:b,l:'overfitting starts',c:'hot'},{k:'dot',x:b,y:p[b-1][2],c:'hot'})}return o},
- out:v=>{const p=C16.cur(v.s),b=C16.best(p.map(r=>r[2]));return{H:'Healthy: both fall and flatten, small gap → keep this run',
-  O:`Overfitting from epoch <b>${b}</b>: train falls, validation rises → ${ok('stop early, regularize',0)}`,
-  U:'Underfitting: both high and flat → bigger model, better features, less regularization',
-  L:ok('Learning rate too high: jumps, no trend → lower it, warmup, clip gradients',0),
-  V:'Val below train: dropout or strong augmentation only in training, epoch-averaged train loss, or an easy or leaked val set',
-  N:'Noisy validation: too few validation rows → more rows, or wait a few epochs before stopping',
-  D:ok('Diverges: loss shoots up, then NaN → LR far too high or a bug (see the NaN case in 20.6)',0),
-  F:ok('Flat from epoch 1 at ln 2 ≈ 0.69: nothing is learned → a bug: labels, no opt.step(), LR far too low',0)}[v.s]}},
-fx:`The usual mistake is to watch only training loss, which keeps falling while the model gets worse on new data. The opposite mistake is to react to one noisy validation point, which can fake a rise. So plot both curves for the whole run and save the weights from the epoch with the lowest validation loss, not the last one. Switch the pattern in the plot to see each shape.`,
+an:FIG.curves,
+num:{h:'Stop at the validation minimum, not when the gap first grows',calc:1},
+fx:`The usual mistake is to watch only training loss, which keeps falling while the model gets worse on new data. The opposite mistake is to react to one noisy validation point, which can fake a rise. So plot both curves for the whole run and save the weights from the best validation epoch, not the last one. If you ship on AUC, pick the best epoch by AUC: it can still improve while the loss rises.`,
 },
 
 {t:'Bias and variance',
 one:`Imagine fitting the same kind of model on many random training sets. Bias ${K(1)} is how far their average fit sits from the truth, which happens when the model is too simple. Variance ${K(2)} is how much the fits disagree, which happens when it is too flexible.`,
-fig:{c:3,r:3,n:[['b',0,0,'Bias²','model too simple','on','metric',1],['v',0,1,'Variance','fit moves with data','on','metric',2],['n',0,2,'Noise σ²','in the labels: 0.09','','metric'],['t',2,1,'Expected error','on new data','on','metric',3]],
- e:[['b','t','off'],['v','t','off'],['n','t','off']]},
-num:{h:`E[(y − ŷ(x))²] = bias² ${K(1)} + variance ${K(2)} + σ² ${K(3)}, over training sets, at fixed x`,src:['Wikipedia: bias–variance tradeoff','https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff']},
+an:FIG.fits,
+num:{h:`The expected test error is the sum of three parts`,
+ f:TX`E[(y − \hat{y})^{2}] = \under{\k1{bias^{2}}}{too simple} + \under{\k2{variance}}{too flexible} + \under{\k3{σ^{2}}}{noise}`,
+ w:[['E','average over many training sets, at one x']],src:['Wikipedia: bias–variance tradeoff','https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff']},
 plot:{alt:'As in the code: 300 training sets of n evenly spaced points from sin(3x) + noise (σ = 0.3), a polynomial fit per degree, everything averaged over x in [−1, 1]. Line: the sum bias² + variance + σ². Dots: test error measured on fresh noisy labels.',in:[{k:'n',l:'Training rows',opts:[[15,'15'],[30,'30'],[60,'60'],[120,'120']],v:0}],
  x:{min:1,max:12,l:'polynomial degree',t:[1,3,5,7,9,12]},y:{min:0,max:.6,t:[0,.2,.4,.6]},
  d:v=>{const B=C16.bv[v.n],t=C16.bvt(v.n),b=C16.best(t);return[{k:'hy',y:.09,l:'σ² = 0.09',c:'mut'},{k:'line',p:B.map((r,i)=>[i+1,r[0]]),c:1,l:'bias²'},{k:'line',p:B.map((r,i)=>[i+1,r[1]]),c:2,l:'variance'},{k:'line',p:t.map((y,i)=>[i+1,y]),c:3,w:3,l:'sum of the three'},...C16.bvm(v.n).map((y,i)=>({k:'dot',x:i+1,y,c:3,r:3}))]},
@@ -92,7 +79,7 @@ x_te = np.linspace(-1, 1, 101)
 Y = f(x) + rng.normal(0, 0.3, (300, 15))  # 300 sets
 Y_te = f(x_te) + rng.normal(0, 0.3, (300, 101))
 
-for d in [1, 5, 12]:
+for d in [1, 3, 12]:
     pred = np.array([P.fit(x, y, d)(x_te) for y in Y])
     avg_fit = P.fit(x, f(x), d)(x_te)  # exact bias
 1|    # bias²: how far the average fit is from f
@@ -104,19 +91,20 @@ for d in [1, 5, 12]:
     s = bias2 + var + 0.09
     print(d, *np.round([bias2, var, s, err], 4))
 # 1 0.1788 0.0111 0.2799 0.2803
-# 5 0.0 0.0314 0.1214 0.1225
+# 3 0.0038 0.0208 0.1146 0.1154
 # 12 0.0 0.4625 0.5525 0.5647`}},
 
 {t:'Regularization: L1, L2, dropout and more',
-one:`With few rows, a flexible model fits the noise along with the signal. Regularization holds it back on purpose. The classic form is a penalty on the weights: L2 ${K(1)} shrinks them all, and L1 ${K(3)} pushes the small ones to exactly 0. Weight decay ${K(2)} shrinks weights in each step, dropout zeroes random units, and early stopping keeps the best epoch.`,
-fig:{c:3,r:2,n:[['l2',0,0,'L1 / L2 penalty','+ α·Σ|w| or + α·Σw²','on','fn',1],['wd',1,0,'Weight decay','shrink w each step','on','fn',2],['do',2,0,'Dropout','zero random units','on','fn'],['aug',0,1,'Augmentation','altered copies of rows','','data'],['m',1,1,'Model','smoother fit','on','model'],['es',2,1,'Early stopping','keep best val epoch','','fn']],
- e:[['l2','m','off'],['wd','m','off'],['do','m','off'],['aug','m','off'],['es','m','off']]},
-num:{h:`Ridge minimizes Σ(y − ŷ)² + α·Σw² ${K(1)}`,src:['scikit-learn Ridge docs','https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html']},
-plot:{alt:'The data of the code: a degree-14 polynomial fitted with Ridge at the chosen α (features standardized). Dashed: the true sin(3x).',in:[{k:'a',l:'α',opts:[[0,'0.000001'],[1,'0.0001'],[2,'0.001'],[3,'0.01'],[4,'0.1'],[5,'1'],[6,'100']],v:3}],
+one:`With few rows, a flexible model fits the noise along with the signal, and regularization holds it back. The classic form is a penalty on the weights: L2 ${K(1)} shrinks them all, L1 ${K(3)} pushes small ones to exactly 0. Weight decay ${K(2)} shrinks weights in each step, dropout zeroes random units, and early stopping keeps the best epoch.`,
+an:FIG.shrink,
+num:{h:`Ridge adds a price for large weights, set by α`,
+ f:TX`L = \sum_{i} (y_{i} − \hat{y}_{i})^{2} + \k1{α \sum_{j} w_{j}^{2}}`,
+ w:[['α','0 is plain least squares; larger = smaller weights']],src:['scikit-learn Ridge docs','https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html']},
+plot:{alt:'The data of the code: a degree-14 polynomial fitted with Ridge at the chosen α (features standardized). Dashed: the true sin(3x).',in:[{k:'a',l:'α',opts:[[0,'0.000001'],[3,'0.01'],[6,'100']],v:1}],
  x:{min:-1,max:1,l:'x',t:[-1,-.5,0,.5,1]},y:{min:-2,max:2,t:[-2,-1,0,1,2]},
- d:v=>[{k:'line',p:C16.xs.map(x=>[x,Math.sin(3*x)]),c:'mut',dash:1},{k:'line',p:C16.xs.map((x,i)=>[x,C16.ridge[v.a][i]]),c:1,w:2.4},...C16.xtr.map((x,i)=>({k:'dot',x,y:C16.ytr[i],c:'ac',r:4}))],
+ d:v=>[{k:'line',p:C16.xs.map(x=>[x,Math.sin(3*x)]),c:'mut',dash:1,l:'truth'},{k:'line',p:C16.xs.map((x,i)=>[x,C16.ridge[v.a][i]]),c:1,w:2.4,l:'fit'},...C16.xtr.map((x,i)=>({k:'dot',x,y:C16.ytr[i],c:'ac',r:4}))],
  out:v=>{const[tr,va,w]=C16.rerr[v.a];return`Training <b>${nf(tr,3)}</b> · validation <b>${nf(va,3)}</b> · Σw² <b>${nf(w,1)}</b> → ${v.a<2?ok('too weak: still overfits',0):v.a>4?ok('too strong: underfits',0):ok(v.a===3?'lowest validation error':'about right',1)}`}},
-fx:`A penalty compares weights, but a weight depends on the unit of its feature: a price in cents needs a weight 100 times smaller than in euros, so it is penalized far less. So scale the features first, inside the Pipeline as the code does. Then tune α on validation data, because a penalty can also go too far: α = 100 underfits (validation 0.518). Weight decay equals an L2 penalty only with plain SGD (wd = 2α); with Adam, use AdamW (21.1).`,
+fx:`A weight depends on the unit of its feature: a price in cents needs a weight 100 times smaller than in euros, so the penalty hits it far less. So scale the features first, inside the Pipeline. Then tune α on validation data, because a penalty can also go too far: α = 100 underfits. With Adam, weight decay is not the same as an L2 penalty, so use AdamW (21.1).`,
 code:{src:`import numpy as np, torch
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import (
@@ -145,15 +133,13 @@ for a in [1e-6, 1e-2, 100]:            # degree 14
 
 {t:'Validation and cross-validation',
 one:`A score on rows you tuned on is too optimistic, because you kept the settings that happened to do well there. So you lock a test set away first ${K(1)}, tune with k-fold cross-validation on the rest ${K(2)}, and score the test set once ${K(4)}. For time data, validate on later rows ${K(3)}.`,
-fig:{c:3,r:2,n:[['all',0,0,'All rows','300','on','data'],['dev',1,0,'Dev set','80%','on','data'],['cv',2,0,'5-fold CV','choose α','on','fn',2],['te',1,1,'Test set','20%, locked away','on','data',1],['fin',2,1,'Final score','once, at the end','on','metric',4]],
- e:[['all','dev','off'],['all','te','off'],['dev','cv','off'],['cv','fin','off'],['te','fin','off']]},
-num:{h:'5 folds: each row is validated once and trained on 4 times; report mean ± std',calc:1},
+num:{h:'KFold: each row is validated once, trained on 4 times; report mean ± std',calc:1},
 plot:{alt:'Real splits from scikit-learn on 20 rows (columns); each row of cells is one round. Letters: the user each data row belongs to.',in:[{k:'s',l:'Split',opts:[['kf','KFold, shuffled'],['gk','GroupKFold by user'],['ts','TimeSeriesSplit']],v:0}],
- x:{min:.5,max:20.5,l:'data rows (in time order)',t:[1,5,10,15,20]},y:{min:.5,max:5.5,l:'round',t:[1,2,3,4,5],f:v=>String(6-v)},
+ x:{min:.5,max:20.5,l:'data rows in time order; letter = user, colour = validation',t:[1,5,10,15,20]},y:{min:.5,max:5.5,l:'round',t:[1,2,3,4,5],f:v=>String(6-v)},
  d:v=>{const S=C16.sp[v.s],L='ABCDE',o=[];S.forEach((f,j)=>{const va=v.s==='ts'?f[1]:f,tr=v.s==='ts'?f[0]:null;
   for(let i=0;i<20;i++){const isV=va.includes(i),isT=tr?tr.includes(i):!isV;o.push({k:'cell',x:i+1,y:5-j,w:1,h:1,v:isV?.9:isT?.3:0,c:isV?(v.s==='ts'?3:2):'mut',l:v.s==='ts'?undefined:L[C16.groups[i]]})}});return o},
  out:v=>({kf:ok('KFold: user A sits in training and validation in the same round → per-user leak',0),gk:ok('GroupKFold: each user is wholly in training or wholly in validation',1),ts:ok('TimeSeriesSplit: train on the past, validate on the next block; never the reverse',1)})[v.s]},
-fx:`Any score you optimized against is biased upward, and that includes the best cross-validation score after many tries. So you report the locked test score ${K(4)}, once. For time data the test set is the latest 20%, not a random sample. With too few rows for a test set, use nested cross-validation. Switch the split in the plot to see plain KFold put one user on both sides.`,
+fx:`Any score you optimized against is biased upward. With 3 values of α the bias is tiny, but the best of 200 random sets of 5 noise features on 100 rows had a CV accuracy of 0.66, and 0.50 on new rows. So report the locked test score ${K(4)}, once. For time data the test set is the latest 20%, not a random sample. With few rows, use nested cross-validation. Switch the split in the plot to see plain KFold put one user on both sides.`,
 code:{src:`from sklearn.datasets import make_regression
 from sklearn.linear_model import Ridge
 from sklearn.model_selection import (KFold,
@@ -164,10 +150,10 @@ X, y = make_regression(300, 50, n_informative=10,
 
 1|# test set: 20%, locked away
 1|X_dev, X_te, y_dev, y_te = train_test_split(
-1|    X, y, test_size=0.2, random_state=0)
+1|    X, y, test_size=0.2, random_state=5)
 2|# 5-fold CV on the dev set: choose α
 2|kf = KFold(5, shuffle=True, random_state=0)
-2|for a in [0.1, 10, 1000]:     # α = 10 wins: R² 0.904
+2|for a in [0.1, 10, 1000]:     # α = 10 wins: R² 0.895
 2|    s = cross_val_score(Ridge(a), X_dev, y_dev, cv=kf)
 2|    print(a, s.mean().round(3), s.std().round(3))
 3|# time split: later rows validate (if in time order)
@@ -175,19 +161,17 @@ X, y = make_regression(300, 50, n_informative=10,
 3|    print(len(tr), len(va))    # 48 48, 96 48, ...
 4|# final score: once, at the end
 4|best = Ridge(alpha=10).fit(X_dev, y_dev)
-4|print(round(best.score(X_te, y_te), 3))  # 0.81, once`}},
+4|print(round(best.score(X_te, y_te), 3))  # 0.907, once`}},
 
-{k:1,t:'Case: val loss rises after epoch 9',
-one:'Training loss keeps falling, but validation loss is lowest at epoch 9 and then climbs. The training data has 20% flipped labels, so the likely story is that the model has started to fit them. You need to decide when to stop and which weights to keep.',
-fig:{c:3,r:2,n:[['tr',0,0,'Training loss','0.65 → 0.10','on','metric'],['va',0,1,'Validation loss','lowest at epoch 9','hot','metric'],['es',1,0.5,'Early stopping','wait 5 epochs','on','fn',2],['ck',2,0,'Checkpoint','best weights so far','on','db',1],['rs',2,1,'Restore','load epoch 9','on','fn',3]],
- e:[['tr','es','off'],['va','es','off'],['es','ck','off'],['ck','rs','off']]},
+{k:1,t:'Case: val loss rises after epoch 9',opt:1,
+one:'Training loss keeps falling, but validation loss is lowest at epoch 9 and then climbs. Of the labels, 20% are flipped, so the likely story is that the model has started to fit them. You need to decide when to stop and which weights to keep.',
 num:{h:`Patience 5: stop at epoch 14 ${K(2)}, restore epoch 9 ${K(3)}`,il:1},
-plot:{alt:'The code’s training and validation loss over 40 epochs (grey dashed, blue), plus noise of sd 0.5/√rows when each epoch is scored on a fresh sample of validation rows (illustrative). Dots: one noisy run. Shaded: where 1,000 such runs restore their checkpoint.',in:[{k:'p',l:'Patience',min:1,max:10,step:1,v:5},{k:'n',l:'Validation rows',opts:[[100,'100'],[1000,'1,000'],[10000,'10,000']],v:1}],
- x:{min:1,max:40,l:'epoch',t:[1,10,20,30,40]},y:{min:0,max:.8,l:'loss',t:[0,.4,.8]},y2:{min:0,max:100,l:'% runs',t:[0,50,100]},
- d:v=>{const R=C16ES.run(v.n,v.p),H=C16.H;return[{k:'area',p:R.h.flatMap(q=>[[q[0]-.5,q[1]],[q[0]+.5,q[1]]]),ax:2,c:1,op:.3},{k:'line',p:H.map((r,i)=>[i+1,r[0]]),c:'mut',dash:1,l:'train'},{k:'line',p:H.map((r,i)=>[i+1,r[1]]),c:'ac',w:2.4,l:'validation'},
-  {k:'sc',p:C16ES.nz(v.n)[0].map((y,i)=>[i+1,Math.min(.8,y)]),c:'ac',r:2},{k:'vx',x:9,c:'mut',l:'true best 9'},{k:'vx',x:R.stop,c:2,l:'median stop'}]},
- out:v=>{const R=C16ES.run(v.n,v.p);return`Median stop: epoch <b>${nf(R.stop)}</b> · <b>${nf(R.early,1)}%</b> of runs stop before epoch 10 ${ok(R.early<5?'patience covers the noise':'stopped by noise',R.early<5)} · kept checkpoint +<b>${nf(R.ex,4)}</b> above the true best`}},
-fx:`You see validation loss turn up at epoch 9 while training loss keeps falling. First check that the rise is real and not noise: it should last several epochs while the gap to training loss keeps growing. Here it does, so you stop with patience ${K(2)}, save the best checkpoint ${K(1)} and restore it ${K(3)}. Then add weight decay or dropout, or get more or cleaner rows. In the plot, cut the validation rows to 100 and see a short patience stop on noise.`,
+plot:{alt:'The code’s training and validation loss over 40 epochs (grey dashed, blue), plus noise of sd 0.5/√rows when each epoch is scored on a fresh sample of validation rows (illustrative). Dots: one such run, which stops after the chosen patience and restores its best epoch. Clearly worse means more than 0.01 above the lowest validation loss, over 1,000 runs.',in:[{k:'p',l:'Patience',min:1,max:10,step:1,v:5},{k:'n',l:'Validation rows',opts:[[100,'100'],[1000,'1,000'],[10000,'10,000']],v:1}],
+ x:{min:1,max:40,l:'epoch',t:[1,10,20,30,40]},y:{min:0,max:.95,l:'loss',t:[0,.4,.8]},
+ d:v=>{const H=C16.H,N=C16ES.nz(v.n)[3],[b,s]=C16ES.one(N,v.p),y=.83;return[{k:'line',p:H.map((r,i)=>[i+1,r[0]]),c:'mut',dash:1,l:'train'},{k:'line',p:H.map((r,i)=>[i+1,r[1]]),c:'ac',w:2.4,l:'validation'},
+  {k:'sc',p:N.slice(0,s).map((q,i)=>[i+1,q]),c:'ac',r:2.4},{k:'vx',x:s,c:2},{k:'line',p:[[s,y],[b,y]],c:3},{k:'line',p:[[b+.7,y+.022],[b,y],[b+.7,y-.022]],c:3},{k:'line',p:[[b,y],[b,N[b-1]]],c:3,w:1.2},{k:'dot',x:b,y:N[b-1],c:3},{k:'txt',x:s+.8,y:y-.03,l:`stop at ${s}, restore ${b}`,a:'start'}]},
+ out:v=>{const R=C16ES.run(v.n,v.p),[b,s]=C16ES.one(C16ES.nz(v.n)[3],v.p);return`This run: stop at epoch <b>${s}</b>, restore epoch <b>${b}</b> · in 1,000 runs, <b>${nf(R.bad)}%</b> keep a clearly worse epoch ${ok(R.bad<10?'patience covers the noise':v.n===100&&v.p>4?'too few rows to find the best epoch':'stopped by noise',R.bad<10)}`}},
+fx:`You see validation loss turn up at epoch 9 while training loss keeps falling. First check that the rise is real and not noise: it should last several epochs while the gap to training loss keeps growing. Here it does, so you stop with patience ${K(2)}, save the best checkpoint ${K(1)} and restore it ${K(3)}. Then add weight decay or dropout, or get more or cleaner rows. In the plot, cut the validation rows to 100: even a long patience then often keeps a wrong epoch.`,
 say:"Validation loss bottoms out at epoch 9 while training loss keeps falling, so I'd stop early with some patience and restore the epoch-9 checkpoint. Then I'd try weight decay or cleaner labels, because the rise looks like the model fitting the flipped labels.",
 code:{src:`import copy, torch
 from torch import nn

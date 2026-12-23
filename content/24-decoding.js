@@ -20,9 +20,10 @@ LES[24]={t:'Decoding: from logits to text',
 cs:[
 {t:'Greedy decoding and temperature',
 one:`At each step the model gives one logit per token in the vocabulary, and you have to turn that into one token. The simplest rule is greedy decoding ${K(3)}: always take the top one. The usual alternative divides the logits by a temperature τ ${K(1)}, applies softmax ${K(2)}, and samples ${K(4)}.`,
-fig:{c:3,r:2,n:[['z',0,0,'Logits z','(V,) last position','on','data'],['t',1,0,'Divide by τ','z / τ','on','fn',1],['s',2,0,'Softmax','probabilities p','on','fn',2],['g',2,1,'Greedy','argmax p','','fn',3],['m',1,1,'Sample','draw from p','on','fn',4]],
- e:[['z','t','go'],['t','s','go'],['s','g','go',0,'τ → 0'],['s','m','go',0,'τ > 0']]},
-num:{h:`softmax(z / τ): τ = 1 unchanged · τ < 1 sharper · τ > 1 flatter · τ → 0 = argmax`,calc:1},
+an:FIG.temp,
+num:{h:`Low τ sharpens the choice, high τ flattens it; τ → 0 is greedy`,
+ f:TX`\k2{p_{i}} = \frac{e^{z_{i} / τ}}{\sum_{j} e^{z_{j} / τ}}`,
+ w:[['z','logits, one per token'],['τ','temperature; 1 changes nothing']],calc:1},
 plot:{alt:'Illustrative next-token distribution over a 50,257-token vocab, p ∝ rank^(−s/τ) (Zipf-like): s = 2.5 for a step where the model is sure, 1.3 for an open one. Lines: probability of the top token and total probability of all ranks past 100',
  in:[{k:'T',l:'Temperature τ',min:.1,max:2,step:.05,v:1},{k:'s',l:'Next-token step',opts:[[2.5,'sure'],[1.3,'open']],v:1}],
  x:{min:.1,max:2,l:'temperature τ',t:[.5,1,1.5,2]},y:{min:0,max:1,l:'probability',t:[0,.5,1]},
@@ -57,16 +58,15 @@ for tau in (0.5, 1.0, 2.0):
 
 {t:'Top-k and top-p (nucleus) sampling',
 one:`Plain sampling has a long-tail problem. Thousands of unlikely tokens each have a tiny probability, but together they add up, so one of them gets picked often. So after τ ${K(1)} you keep only the k best ${K(2)}, then the smallest top set whose mass reaches top_p ${K(3)}, and renormalize before you sample ${K(4)}.`,
-fig:{c:3,r:2,n:[['z',0,0,'Logits / τ','(V,)','on','data',1],['k',1,0,'Top-k cut','below k-th → −inf','on','fn',2],['p',2,0,'Top-p cut','sort, cumsum, cut','on','fn',3],['n',2,1,'Renormalize','softmax again','on','fn',4],['x',1,1,'Sample','next token id','on','fn',4]],
- e:[['z','k','go'],['k','p','go'],['p','n','go'],['n','x','go']]},
+an:FIG.nucleus,
 num:{h:'Top-p: keep the smallest set of top tokens whose probabilities sum to ≥ p',src:['Holtzman et al. 2019 (nucleus sampling)','https://arxiv.org/abs/1904.09751']},
 plot:{alt:'Tokens that survive top-p, for the illustrative 50,257-token distributions of the previous page (p ∝ rank^(−s/τ); sure step s = 2.5, open step s = 1.3); the top-k line caps both (log scale)',
- in:[{k:'p',l:'top_p',min:.5,max:1,step:.01,v:.9,f:r=>r.toFixed(2)},{k:'k',l:'top_k',opts:[[0,'off'],[10,'10'],[50,'50'],[200,'200']],v:2},{k:'T',l:'Temperature τ',opts:[[.7,'0.7'],[1,'1'],[1.3,'1.3']],v:1}],
+ fix:{T:1},in:[{k:'p',l:'top_p',min:.5,max:.99,step:.01,v:.9,f:r=>r.toFixed(2)},{k:'k',l:'top_k',opts:[[0,'off'],[10,'10'],[50,'50'],[200,'200']],v:2}],
  x:{min:.5,max:1,l:'top_p',t:[.5,.6,.7,.8,.9,1]},y:{min:1,max:50257,log:1,l:'tokens kept',t:[[1,'1'],[100,'100'],[1e4,'10k']]},
- d:v=>{const xs=rng(.5,.99,99),K=n=>v.k?Math.min(v.k,n):n;return[{k:'line',p:xs.map(p=>[p,C24.nuc(2.5/v.T,p)]),c:3,l:'sure step'},{k:'line',p:xs.map(p=>[p,C24.nuc(1.3/v.T,p)]),c:3,dash:1,l:'open step'},
+ d:v=>{const xs=rng(.5,.99,99),K=n=>v.k?Math.min(v.k,n):n;return[{k:'line',p:xs.map(p=>[p,C24.nuc(2.5/v.T,p)]),c:3,l:'model sure'},{k:'line',p:xs.map(p=>[p,C24.nuc(1.3/v.T,p)]),c:3,dash:1,l:'model unsure'},
   ...(v.k?[{k:'hy',y:v.k,c:2,l:'top_k '+v.k}]:[]),{k:'vx',x:v.p,c:'mut'},{k:'dot',x:v.p,y:K(C24.nuc(2.5/v.T,v.p)),c:3},{k:'dot',x:v.p,y:K(C24.nuc(1.3/v.T,v.p)),c:3}]},
- out:v=>{const a=C24.nuc(2.5/v.T,v.p),b=C24.nuc(1.3/v.T,v.p);return`top_p ${nf(v.p,2)} keeps <b>${nf(a)}</b> token${a>1?'s':''} in a sure step and <b>${nf(b)}</b> in an open one`+(v.k&&b>v.k?` · top_k ${v.k} cuts the open step to ${v.k} (<b>${nf(100*C24.mk(1.3/v.T,v.k))}%</b> of its mass)`:v.k&&a<v.k?` · top_k ${v.k} alone would keep ${v.k} in the sure step`:'')}},
-fx:`A fixed k does not fit every step. When the model is sure, k = 50 still keeps dozens of unlikely tokens, and when it is unsure, the same k can cut good ones. Top-p ${K(3)} adapts the size of the set to the distribution, so it does the main filtering, and a top-k stays on as a cheap cap. Raise top_p in the plot and watch the nucleus grow on the open step while the sure step barely changes.`,
+ out:v=>{const a=C24.nuc(2.5/v.T,v.p),b=C24.nuc(1.3/v.T,v.p);return`top_p ${nf(v.p,2)} keeps <b>${nf(a)}</b> token${a>1?'s':''} when the model is sure and <b>${nf(b)}</b> when it is not`+(v.k&&b>v.k?` · top_k ${v.k} cuts that to ${v.k} (<b>${nf(100*C24.mk(1.3/v.T,v.k))}%</b> of its mass)`:v.k&&a<v.k?` · top_k ${v.k} alone would keep ${v.k} even when it is sure`:'')}},
+fx:`A fixed k does not fit every step. When the model is sure, k = 50 still keeps dozens of unlikely tokens, and when it is unsure, the same k can cut good ones. Top-p ${K(3)} adapts the size of the set to the distribution, so it does the main filtering, and a top-k stays on as a cheap cap. Raise top_p in the plot and watch the nucleus grow when the model is unsure and barely change when it is sure.`,
 code:{src:`import torch
 z0 = torch.tensor([3, 2.2, 1.8, 1.5, .9, .5, -.5, -1])
 def filt(z, tau, k, top_p):
@@ -94,14 +94,15 @@ for top_p in (0.5, 0.85, 0.9, 1.0):  # τ = 0.8, k = 5
 
 {t:'Beam search',opt:1,
 one:`Greedy decoding can miss a better text whose first token was less likely. Beam search keeps the B best prefixes by summed log-probability ${K(1)}, extends each of them with every token ${K(2)}, keeps the top B again ${K(3)}, and repeats. The finished ones ${K(5)} compete for the best sequence ${K(4)}.`,
-fig:{c:3,r:2,n:[['b',0,0,'B beams','sum of log p','on','data',1],['x',1,0,'Extend','B × V candidates','on','fn',2],['k',2,0,'Keep top B','by sum log p','on','fn',3],['f',2,1,'Finished','score / L^α','on','metric',5],['o',1,1,'Best sequence','highest score','on','data',4]],
- e:[['b','x','go'],['x','k','go'],['k','b','back',-60,'next step'],['k','f','go',0,'hit EOS'],['f','o','go']]},
-num:{h:'Simple length normalization: score = Σ log p / L^α; α = 0 favours short outputs',calc:1},
+an:FIG.beamtree,
+num:{h:`Without a length term, beam search prefers short answers`,
+ f:TX`score = \frac{\sum_{t} log p_{t}}{L^{α}}`,
+ w:[['L','length in tokens'],['α','0 is no correction; larger favours longer']],calc:1},
 plot:{alt:'Two finished hypotheses (illustrative): short, 3 tokens, Σ log p = −2.1; long, 9 tokens, Σ log p = −3.6. Score = Σ log p / L^α (the simple form, as in Hugging Face length_penalty; GNMT divides by ((5 + L)/6)^α instead)',
  x:{min:0,max:1,l:'length exponent α',t:[0,.25,.5,.75,1]},y:{min:-4,max:0,l:'score',t:[-4,-2,0]},
  d:()=>{const s=a=>-2.1/3**a,l=a=>-3.6/9**a,xs=rng(0,1,41),c=Math.log(3.6/2.1)/Math.log(3);return[{k:'line',p:xs.map(a=>[a,s(a)]),c:'mut',l:'short (3)'},{k:'line',p:xs.map(a=>[a,l(a)]),c:5,l:'long (9)'},{k:'vx',x:c,c:5,l:'α = '+nf(c,2)},{k:'dot',x:c,y:s(c),c:5}]},
  out:()=>`At α = 0 the short answer wins (−2.1 vs −3.6); the long one wins once α > <b>${nf(Math.log(3.6/2.1)/Math.log(3),2)}</b>, where −2.1/3^α = −3.6/9^α`},
-fx:`Beam search finds text the model rates as likely, which is not the same as good text. In open-ended chat the most likely text is generic and repetitive, unlike human writing (Holtzman 2019). So you use beam search for short outputs with one right answer, such as translation or speech recognition, and sampling for chat. And you normalize by length ${K(5)}, or the sum of negative log-probs always prefers short outputs.`,
+fx:`Beam search finds a very likely text, though not always the most likely one, and likely is not the same as good. In open-ended chat such text is generic and repetitive (Holtzman 2019). So use beam search for short outputs with one right answer, such as translation, and sampling for chat. And normalize by length ${K(4)}, or short outputs win.`,
 code:{src:`import math
 P = {"<s>": {"the": .6, "a": .4},  # next-token
      "the": {"cat": .4, "<e>": .35, "dog": .25},
@@ -130,10 +131,9 @@ for B, a in [(1, 0), (2, 0), (2, 1)]:  # B=1: greedy
 
 {t:'Stopping and constrained output',
 one:`Generation has to end somewhere, so you stop at EOS, at a token limit or at a stop string ${K(3)}. When the output must be valid JSON, you also track a grammar state and set the logits of every forbidden token to −inf ${K(1)} before you pick the next token ${K(2)}, so an invalid prefix cannot appear.`,
-fig:{c:3,r:2,n:[['z',0,0,'Logits','(V,)','on','data'],['g',0,1,'Grammar state','allowed next ids','on','fn',1],['m',1,0,'Mask','forbidden → −inf','on','fn',1],['s',2,0,'Pick token','sample or argmax','on','fn',2],['c',2,1,'Stop check','EOS · limit · string','on','fn',3]],
- e:[['z','m','go'],['g','m','go'],['m','s','go'],['s','c','go'],['c','g','back',0,'update state']]},
-num:{h:'Masked logit = −inf → p = 0: every prefix stays valid (if EOS comes before the limit)',calc:1},
-fx:`A common bug is in stop strings. A string like “\\n\\nUser:” can be split across several tokens, so a check token by token never sees it ${K(3)}. Instead you decode the tail of the text after each step, look for the stop string there, and trim it from the output. The mask has a catch of its own: the JSON is only complete if EOS comes before the token limit.`,
+an:FIG.grammar,
+num:{h:'Masked logit = −inf → p = 0: every prefix stays valid JSON so far',calc:1},
+fx:`A common bug is in stop strings. A string like “\\n\\nUser:” can be split across several tokens, so a check token by token never sees it ${K(3)}. Instead you decode the tail of the text after each step, look for the stop string there, and trim it from the output. The mask has limits too: it guarantees valid JSON, not correct values, and the JSON is only complete if EOS comes before the token limit.`,
 code:{src:`import json, torch
 torch.manual_seed(0)
 V = ['{', '}', '"age"', ': ', '7', '42', 'hi', 'EOS']
@@ -160,17 +160,18 @@ text = ''.join(V[i] for i in out)
 print(text, json.loads(text))`}},
 
 {t:'Speculative decoding',opt:1,
-one:`A big model emits one token per forward pass, and a pass costs about the same for one token or five, because decoding is limited by memory. So a small draft model q guesses γ tokens ${K(1)}, and one pass of the big model p keeps each guess with chance min(1, p/q) ${K(2)} or resamples ${K(3)}.`,
-fig:{c:3,r:2,n:[['d',0,0,'Draft model','q: proposes γ tokens','on','model',1],['t',1,0,'Target model','p: 1 pass, γ+1 spots','on','model'],['a',2,0,'Accept test','u < min(1, p/q)','on','fn',2],['r',2,1,'Resample','∝ max(0, p − q)','on','fn',3],['o',1,1,'Output tokens','follows target p','on','data',4]],
- e:[['d','t','go',0,'γ tokens'],['t','a','go'],['a','o','go',0,'accepted'],['a','r','slow',0,'1st rejected'],['r','o','go']]},
-num:{h:'Tokens per target pass = (1 − a^(γ+1)) / (1 − a); acceptance a = 0.8, γ = 4 → 3.4',src:['Leviathan et al. 2023','https://arxiv.org/abs/2211.17192']},
-plot:{alt:'Speed-up over plain decoding vs draft length γ, (1 − a^(γ+1)) / ((1 − a)(γc + 1)), with c = time of one draft pass / one target pass (Leviathan et al. 2023); grey dashed = tokens per target pass, the speed-up if the draft were free; each token accepted independently with probability a',
- in:[{k:'a',l:'Acceptance a',min:.5,max:.95,step:.05,v:.8},{k:'c',l:'Draft cost c',min:.01,max:.5,step:.01,v:.1,f:r=>r.toFixed(2)},{k:'g',l:'Draft tokens γ',min:1,max:12,step:1,v:4}],
+one:`A big model emits one token per pass, and while memory is the limit, a pass costs about the same for one token or five. So a small draft model q guesses γ tokens ${K(1)}, and one pass of the big model p checks them in order. Each is kept with chance min(1, p/q) ${K(2)}; the first rejected one is resampled ${K(3)} and the rest are dropped.`,
+an:FIG.spec,
+num:{h:`80% accepted, 4 guesses: 3.4 tokens per pass`,
+ f:TX`\text{tokens per pass} = \frac{1 − a^{γ + 1}}{1 − a} = \frac{1 − 0.8^{5}}{1 − 0.8} = 3.4`,
+ w:[['a','chance a guess is accepted'],['γ','guesses per pass']],src:['Leviathan et al. 2023','https://arxiv.org/abs/2211.17192']},
+plot:{alt:'Speed-up over plain decoding vs draft length γ, (1 − a^(γ+1)) / ((1 − a)(γc + 1)), with c = time of one draft pass / one target pass, assumed 0.1 (Leviathan et al. 2023); grey dashed = tokens per target pass, the speed-up if the draft were free; each token accepted independently with probability a',
+ fix:{c:0.1},in:[{k:'a',l:'Acceptance a',min:.5,max:.95,step:.05,v:.8},{k:'g',l:'Draft tokens γ',min:1,max:12,step:1,v:4}],
  x:{min:0,max:12,l:'draft tokens γ',t:[0,2,4,6,8,10,12]},y:{min:0,max:6,l:'× speed',t:[0,3,6]},
  d:v=>{const gs=rng(1,12,12),b=C24.best(v.a,v.c);return[{k:'hy',y:1,c:'mut',l:'no draft'},{k:'line',p:C24.cut([[0,1],...gs.map(g=>[g,C24.tpp(v.a,g)])],0,6),c:'mut',dash:1,l:'draft free'},
   {k:'line',p:C24.cut([[0,1],...gs.map(g=>[g,C24.spd(v.a,v.c,g)])],0,6),c:2,l:'speed-up'},{k:'vx',x:b,c:'mut',l:'best γ = '+b},{k:'dot',x:v.g,y:C24.spd(v.a,v.c,v.g),c:2}]},
- out:v=>{const s=C24.spd(v.a,v.c,v.g),b=C24.best(v.a,v.c);return`γ = ${v.g}: <b>${nf(s,2)}×</b> (${nf(C24.tpp(v.a,v.g),1)} tokens per target pass) · best γ = <b>${b}</b>: ${nf(C24.spd(v.a,v.c,b),2)}× · `+(s<1?ok('slower than no draft',0):v.g>b?'extra draft tokens now cost more than they add':v.g<b?'a longer draft still pays':ok('the best γ',1))}},
-fx:`The speed-up depends on how often the draft agrees with the target. A draft that rarely agrees still costs its own passes, and decoding can end up slower than without it. So the draft must share the target's tokenizer, you measure the acceptance rate on real traffic and tune γ to it, and you distill the draft if the rate is low. In the plot, lower the acceptance and watch the best γ shrink.`,
+ out:v=>{const s=C24.spd(v.a,v.c,v.g),b=C24.best(v.a,v.c);return`Draft pass = 10% of a big pass. γ = ${v.g}: <b>${nf(s,2)}×</b> · best γ = <b>${b}</b>: ${nf(C24.spd(v.a,v.c,b),2)}× · `+(s<1?ok('slower than no draft',0):v.g>b?'extra draft tokens now cost more than they add':v.g<b?'a longer draft still pays':ok('the best γ',1))}},
+fx:`A draft that rarely agrees with the target still costs its passes, so decoding can get slower. So the draft shares the target's tokenizer, and you measure the acceptance rate on real traffic and tune γ to it. If all guesses pass, the big model adds one more token. With large batches compute is the limit, the extra tokens are no longer free, and the gain can disappear. In the plot, lower the acceptance and watch the best γ shrink.`,
 code:{src:`import torch
 torch.manual_seed(0)
 p = torch.tensor([0.5, 0.3, 0.15, 0.05])  # target
