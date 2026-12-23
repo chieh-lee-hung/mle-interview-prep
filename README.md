@@ -4,7 +4,7 @@ An interactive textbook for machine learning engineer interviews.
 
 **[Open the guide](https://chieh-lee-hung.github.io/mle-interview-prep/)**
 
-![Page 5.1 on A/B tests: a diagram, an interactive plot and numbered code side by side](docs/screenshot.png)
+![Page 10.3 on agent context: a drawing of the tokens sent at each step, the formula, an interactive cost plot and numbered code side by side](docs/screenshot.png)
 
 Made with AI tools, from my own notes and [public sources](https://chieh-lee-hung.github.io/mle-interview-prep/#/r/sources).
 
