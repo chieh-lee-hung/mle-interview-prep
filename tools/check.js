@@ -109,6 +109,24 @@ for (const { n } of MODS) {
   if (!LES[n]) errors.push(`chapter ${n} has no file in content/`);
   else LES[n].cs.forEach((page, i) => checkPage(page, `${n}.${i + 1} ${page.t}`));
 }
+// worked examples: every step filled in, four follow-ups, and every full design question has its own answer
+const { EX, QS } = vm.runInNewContext(`(() => {\n${code}\n${read('src/reference.js')}\n${read('src/examples.js')}\nreturn { EX, QS } })()`, { console, matchMedia: ctx.matchMedia });
+EX.forEach((x, i) => {
+  const where = `example ${x.t}`, q = QS.find(r => r[0] === x.q);
+  if (x.s.length !== 7 || x.sub.length !== 7) errors.push(`${where}: needs 7 steps and 7 keywords`);
+  if (x.flow.length > 8) errors.push(`${where}: the strip has room for 8 stages`);
+  if (x.fu.length !== 4) errors.push(`${where}: needs 4 follow-ups`);
+  if (!q || q[3] !== `#/x/${i}`) errors.push(`${where}: practice question ${x.q} does not link to it`);
+  for (const [ask, answer, page] of x.fu) {
+    const [, n, j] = page.split('/');
+    if (!LES[n] || !LES[n].cs[j - 1]) errors.push(`${where}: "${ask}" links to missing page ${page}`);
+    if (answer.length > 450) warnings.push(`${where}: the answer to "${ask}" is ${answer.length} characters (limit 450)`);
+  }
+});
+QS.forEach((q, i) => {
+  if (q[0] !== i + 1) errors.push(`practice question ${i + 1} has number ${q[0]}`);
+  if (q[1] === 'Full design' && !q[3].startsWith('#/x/')) errors.push(`practice question ${q[0]} has no worked example`);
+});
 // links between pages
 for (const [, n, j] of (code + read('src/reference.js')).matchAll(/#\/c\/(\d+)\/(\d+)/g))
   if (!LES[n] || !LES[n].cs[j - 1]) errors.push(`link to missing page ${n}.${j}`);

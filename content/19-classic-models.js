@@ -72,7 +72,7 @@ plot:{alt:'Train and validation accuracy of one tree by max depth: real scikit-l
  d:v=>{const[T,V]=C19D.tree[v.f+'_'+v.l],B=C19D.tree[v.f+'_1'][1],P=a=>a.map((y,i)=>[i+1,y]),b=V.indexOf(Math.max(...V))+1,o=[];
   if(v.l>1)o.push({k:'line',p:P(B),c:'mut',w:1.2,l:'leaf 1'});return o.concat([{k:'line',p:P(T),c:'mut',dash:1,l:'train'},{k:'line',p:P(V),c:2,w:2.4,l:'validation'},{k:'vx',x:b,c:2,l:'best depth'}])},
  out:v=>{const[T,V]=C19D.tree[v.f+'_'+v.l],B=C19D.tree[v.f+'_1'],m=Math.max(...V),b=V.indexOf(m)+1;return`Best validation <b>${nf(m*100,1)}%</b> at depth ${b} · depth 15: train <b>${nf(T[14]*100,1)}%</b>, validation <b>${nf(V[14]*100,1)}%</b>`+(v.l>1?` (leaf 1: ${nf(B[0][14]*100,1)}%, ${nf(B[1][14]*100,1)}%)`:'')+' · ±2.3 points is noise (1 SE on 300 rows)'}},
-fx:`Left alone, a tree keeps splitting until it has memorized the training rows. In the code, depth 15 reaches 99.9% training accuracy, while validation falls from 79.3% at depth 9 to 74% ${K(2)}. So you limit max_depth or min_samples_leaf, or average many trees. Set min_samples_leaf to 20 in the plot and depth 15 keeps 78.3% on validation.`,
+fx:`Left alone, a tree keeps splitting until it has memorized the training rows. In the code, depth 15 reaches 99.9% training accuracy, while validation falls from 79.3% at depth 9 to 74% ${K(2)}. So you limit max_depth or min_samples_leaf, or average many trees. A tree also cannot extrapolate: beyond the training range it repeats its last leaf. Set min_samples_leaf to 20 in the plot and depth 15 keeps 78.3% on validation.`,
 code:{src:`import numpy as np
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split

@@ -58,7 +58,7 @@ def intensity(x):            # FLOPs per weight byte
 4|print(2.0e12 / (7e9 * 2))      # ≈ 143 tokens/s max
 # decode at batch 64 still < 156: memory-bound`}},
 
-{t:'Continuous batching',nw:1,
+{t:'Continuous batching',
 one:`Answers differ in length, so a batch of requests does not finish together. Static batching ${K(2)} makes every slot wait for the longest answer. With continuous batching, the scheduler ${K(3)} lets a finished request leave at once and fills its slot from the queue ${K(1)} at the next decode step.`,
 an:SCN.batch,
 num:{h:`One square is one token: static ${K(2)} takes 17 steps, continuous ${K(3)} 12`,calc:1},

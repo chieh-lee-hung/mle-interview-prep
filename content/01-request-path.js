@@ -13,7 +13,7 @@ const C01_TO={},C01_to=s=>{if(C01_TO[s])return C01_TO[s];const r=rnd(11),b=[],m=
  return C01_TO[s]={T,none:qtl(b.map((x,i)=>x+m[i]),.99)}};
 LES[1]={t:'How one prediction request travels',
 cs:[
-{t:'The parts of one request',nw:1,
+{t:'The parts of one request',
 one:`To answer one search, the app calls a ranking service, and the service does little work itself. What does it call for each request, and what runs on a schedule instead?`,
 an:SCN.req,
 num:{h:'A feature is one number, e.g. orders in 7 days = 42',il:1},
@@ -133,7 +133,7 @@ with torch.inference_mode():
 3|served = {"ids": cand, "features": x}
 # a real store is a KV store such as Redis`}},
 
-{t:'Fan-out and tail latency',nw:1,
+{t:'Fan-out and tail latency',
 one:`An index too big for one machine is split into shards, and the ranker asks all of them at once. It has to wait for the slowest one ${K(1)}, so a pause that hits 1% of shard calls hits almost 10% of requests when there are 10 shards ${K(2)}.`,
 an:SCN.fan,
 num:{h:`Over many requests, 9.6% hit a slow shard ${K(2)}: p99 151 ms, hedged 26 ms`,

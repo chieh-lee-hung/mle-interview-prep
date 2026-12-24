@@ -870,7 +870,7 @@ Object.assign(FIG,(()=>{
     p+=d;r+=RR[i]});
    if(late)h+=text(L+gw+(wide?22:12),top+rh*.5,'dashed: the plan')+text(L+gw+(wide?22:12),top+rh*1.5,'filled: today',{c:INK});
    return size(W,h)}});
- const stations={alt:'The 45 minutes of a round as a waterfall, each station starting when the one before it ends, with what you write on the board for a food search: clarify 5 minutes, metrics 5, data 5, features 5, model 7, serving 8, monitoring 5 and questions 5',...route(0)};
+ const stations={alt:'The 45 minutes of a round as a waterfall, each step starting when the one before it ends, with what you write on the board for a food search: clarify 5 minutes, metrics 5, data 5, features 5, model 7, serving 8, monitoring 5 and questions 5',...route(0)};
  const overrun={alt:'The planned round against what happened. The question on features took 4 extra minutes and the model 6 more, so the model ends at minute 37 instead of 27. Serving and monitoring get 3 minutes each, two or three sentences, and 2 minutes stay for questions',...route(1)};
 
  /* 3.2: NDCG for the six results of the code, one column per rank */

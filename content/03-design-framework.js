@@ -1,11 +1,11 @@
 /* chapter 3: the 7-step design framework and worked examples */
 LES[3]={t:'The 7-step design framework',
 cs:[
-{t:'The seven stations',
+{t:'The seven steps',
 one:`A design round is open-ended and lasts about 45 minutes, so it is easy to wander. Take the same route every time: clarify the problem, then metrics, data, features, model, serving and monitoring.`,
 an:FIG.stations,
-num:{h:'7 stations in 40 minutes, plus 5 for questions',il:1},
-fx:`The usual mistake is to jump straight to the model, spend half the time there, and have nothing left for serving. So say the route out loud at the start. End Clarify with one estimate, such as 10M users × 10 requests a day ≈ 3,500 requests/s at the peak (2.1), then draw the five boxes of 0.2 and fill them in as you go. If time runs short, shorten the later stations instead of skipping them: two sentences on monitoring beat none.`,
+num:{h:'7 steps in 40 minutes, plus 5 for questions',il:1},
+fx:`The usual mistake is to jump straight to the model, spend half the time there, and have nothing left for serving. So say the route out loud at the start. End Clarify with one estimate, such as 10M users × 10 requests a day ≈ 3,500 requests/s at the peak (2.1), then draw the five boxes of 0.2 and fill them in as you go. If time runs short, shorten the later steps instead of skipping them: two sentences on monitoring beat none.`,
 say:"I'll start by clarifying the goal and the constraints, then go through metrics, data, features, model, serving and monitoring. Stop me wherever you'd like more depth."},
 
 {t:'Clarify and define metrics',

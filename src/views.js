@@ -8,12 +8,12 @@ const ctxOf=n=>`Chapter ${n} · ${modOf(n).t}`;
 const noOf=h=>{const x=SEQ[at(h)];return x&&x.no?`<span class="no">${x.no}</span>`:''};
 
 /* every page in one order: the tree lists it, the pager and the arrow keys walk it */
-const XTRA={1:[['#/p/inc-1','Practice: '+PR['inc-1'].t]],3:EX.map((e,i)=>[`#/x/${i}`,'Example: '+e.t])};
-const REF=[['questions','14 practice questions'],['mock','Mock design round'],['drills','From-scratch drills'],['sources','Sources']];  /* third value: changed in this version */
+const XTRA={1:[['#/p/inc-1','Practice: '+PR['inc-1'].t]],3:EX.map((e,i)=>[`#/x/${i}`,'Example: '+e.t,i>5])};  /* third value: new in this version */
+const REF=[['questions',`${QS.length} practice questions`],['mock','Mock design round'],['drills','From-scratch drills'],['sources','Sources']];  /* third value: changed in this version */
 const SEQ=[];
 MODS.forEach(M=>{const n=M.n;let k=0;SEQ.push({h:`#/o/${n}`,t:'Overview',mod:M,nw:!!M.nw});
  LES[n].cs.forEach((c,j)=>SEQ.push({h:`#/c/${n}/${j+1}`,t:c.t,j,mod:M,no:`${n}.${++k}`,opt:!!c.opt,nw:!!c.nw}));
- (XTRA[n]||[]).forEach(x=>SEQ.push({h:x[0],t:x[1],mod:M,no:`${n}.${++k}`}))});
+ (XTRA[n]||[]).forEach(x=>SEQ.push({h:x[0],t:x[1],mod:M,no:`${n}.${++k}`,nw:!!x[2]}))});
 REF.forEach(r=>SEQ.push({h:`#/r/${r[0]}`,t:r[1],nw:!!r[2]}));
 /* a page marked nw shows a 'new' label until it is opened in this version */
 const isNew=x=>x.nw&&!S.opened[x.h];
@@ -33,7 +33,7 @@ const chipsH=x=>(x||[]).map(c=>`<span class="chip ${c[2]}">${c[0]}: ${c[1]}</spa
 /* one screen per page on a computer: if a page is too tall, tighten it, never scroll the page */
 const FITQ=matchMedia('(min-width:1000px) and (min-height:600px)');
 function fitPage(){
- const pg=$('.page',main);if(!pg)return;terms(pg);pg.classList.remove('up2','up','d1','d2','t0','t1','t2','ovf','flow');main.classList.remove('flow');$$('.fbox',pg).forEach(b=>b.style.minHeight='');
+ const pg=$('.page',main);if(!pg)return;refs(pg);terms(pg);pg.classList.remove('up2','up','d1','d2','t0','t1','t2','ovf','flow');main.classList.remove('flow');$$('.fbox',pg).forEach(b=>b.style.minHeight='');
  $$('.fe',pg).forEach(e=>{e.style.fontSize='';const k=e.clientWidth/e.scrollWidth;if(k<1)e.style.fontSize=Math.max(.7,k*.985*1.16).toFixed(3)+'em'});const pnT=()=>{const n=$('.pn',pg);return n?n.getBoundingClientRect().top:1e9};
  const spill=()=>{const t=pnT();for(const e of pg.querySelectorAll('.body *, .chd *')){if(!e.getClientRects().length)continue;if(e.getBoundingClientRect().bottom>t+1)return true}return false};
  if(!FITQ.matches)return;
@@ -52,7 +52,7 @@ function fitCode(pg){$$('.code pre',pg).forEach(pre=>{pre.style.fontSize='';cons
  CTX.font=f0+'px '+cs.fontFamily;const cw=CTX.measureText('0'.repeat(20)).width/20/f0;
  const f=(pre.clientWidth-46)/(cw*n+1.2);if(f<f0)pre.style.fontSize=Math.max(11,Math.floor(f*4)/4)+'px'})}
 /* underline the first use of each known word on a page; hover or tap shows its meaning */
-const SKIP='pre,svg,a,button,h1,h2,label,select,.pin,.actl,.pbar,.fe,dt,.tm,.kn,.pn,.ctx,th,.il,.chips,.sbar';
+const SKIP='pre,svg,a,button,h1,h2,label,select,summary,.pin,.actl,.pbar,.fe,dt,.tm,.kn,.pn,.ctx,th,.il,.chips,.sbar';
 function terms(pg){
  if(pg.classList.contains('rpage'))return;
  const walk=()=>document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
@@ -64,6 +64,15 @@ function terms(pg){
   let n;while(n=w.nextNode()){const m=t.re.exec(' '+n.data);if(!m)continue;
    const at=m.index+m[1].length-1,r=n.splitText(Math.max(0,at));r.splitText(m[2].length);
    const s=document.createElement('span');s.className='tm';s.tabIndex=0;s.dataset.i=t.i;s.dataset.tip=t.d;s.textContent=r.data;r.replaceWith(s);break}}}
+/* a page number in the text, like (4.4), "in 14.4" or "example of 15.3", becomes a link to that page */
+const REF_RE=/(?:\(|, |\b[Ii]n |\bsee |\bexample of )([1-9]\d?\.[1-9]\d?)(?=[),:;.]*(?:\s|$))/;
+function refs(pg){
+ if(pg.classList.contains('rpage'))return;
+ const w=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP+',.plot')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ for(let n;n=w.nextNode();){const m=REF_RE.exec(n.data);if(!m)continue;
+  const x=SEQ.find(s=>s.no===m[1]);if(!x)continue;
+  const a=document.createElement('a'),r=n.splitText(m.index+m[0].length-m[1].length);r.splitText(m[1].length);
+  a.href=x.h;a.title=x.t;a.textContent=m[1];r.replaceWith(a);w.currentNode=a}}
 const tipEl=document.createElement('div');tipEl.id='tip';tipEl.setAttribute('role','tooltip');document.body.appendChild(tipEl);let tipOn=null;
 function showTip(el){if(tipOn===el)return;tipOn=el;tipEl.textContent=el.dataset.tip;tipEl.classList.add('on');
  const r=el.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;
@@ -75,7 +84,8 @@ addEventListener('scroll',hideTip,true);
 
 function tree(h){
  const it=SEQ[at(h)],curM=it&&it.mod;
- const link=x=>`<li><a href="${x.h}"${x.no?(x.opt?' class="is-opt"':''):''}${x.h===h?' aria-current="page"':''}><span class="t-i">${x.no||''}</span><span class="t-t">${esc(x.t)}${x.opt?' <small class="tag">optional</small>':''}${isNew(x)?NEW:''}</span></a></li>`;
+ const short=t=>t.replace(/^Example: (.)/,(m,a)=>a.toUpperCase());
+ const link=(x,i,all)=>`${/^#\/x\//.test(x.h)&&!/^#\/x\//.test((all[i-1]||x).h)?'<li class="t-sub">Worked examples</li>':''}<li><a href="${x.h}"${x.no?(x.opt?' class="is-opt"':''):''}${x.h===h?' aria-current="page"':''}><span class="t-i">${x.no||''}</span><span class="t-t">${esc(short(x.t))}${x.opt?' <small class="tag">optional</small>':''}${isNew(x)?NEW:''}</span></a></li>`;
  const mod=M=>{const ov=SEQ.find(x=>x.mod===M&&!x.no),pages=SEQ.filter(x=>x.mod===M&&x.no),here=ov.h===h;
   return`<details class="t-mod${M===curM?' cur':''}"${(curM?M===curM:M.n===0)?' open':''}><summary${here?' class="here"':''}><a class="t-ma" href="${ov.h}"${here?' aria-current="page"':''}><span class="t-n">Ch&nbsp;${M.n}</span><span class="t-t">${M.t}${isNew(ov)||pages.some(isNew)?NEW:''}</span></a></summary><ol class="t-cs">${pages.map(link).join('')}</ol></details>`};
  treeEl.innerHTML=`<div class="t-top"><a class="brand" href="#/">MLE Interview Prep</a><button class="hide" type="button" aria-label="Hide contents" title="Hide contents">«</button></div>
@@ -143,9 +153,13 @@ ${o?`<div class="fb r${o.ok}" role="status"><b>${['Not this one','Partly right',
 function exampleView(k){
  const E=EX[k],h=`#/x/${k}`;
  main.innerHTML=`<div class="page xpage">
-<header class="chd"><p class="ctx">${ctxOf(3)}</p><h1>${noOf(h)}Example: ${E.t}</h1><p class="one">${E.q?`Practice question ${E.q}, answered`:'Answered'} with the seven steps of <a href="#/c/3/1">3.1</a>. The strip is what you draw on the board.</p></header>
-<div class="body xgrid"><ol class="xflow ck">${E.flow.map(([a,b,l])=>`<li${l?' class="late"':''}><b>${a}</b><span>${b}</span></li>`).join('')}</ol><table class="tbl xsteps ck"><thead><tr><th>Step</th><th>Decision</th><th>In the interview</th></tr></thead><tbody>${E.s.map((s,i)=>`<tr><td><b>${i+1}. ${FST[i][1]}</b><span class="xk">${E.sub[i]}</span></td><td>${s[0]}</td><td><q class="say">${esc(s[1])}</q></td></tr>`).join('')}</tbody></table></div>
+<header class="chd"><p class="ctx">${ctxOf(3)}</p><h1>${noOf(h)}Example: ${E.t}</h1><div class="xhd"><p class="one">Question ${E.q} in the seven steps of <a href="#/c/3/1">3.1</a>. Draw the strip: ${E.k||'blue runs on each request, grey offline.'}</p><div class="seg" role="group" aria-label="Show"><button type="button" aria-pressed="true">Seven steps</button><button type="button" aria-pressed="false">${E.fu.length} follow-ups</button></div></div></header>
+<div class="body xgrid"><ol class="xflow ck">${E.flow.map(([a,b,l])=>`<li${l?' class="late"':''}><b>${a}</b><span>${b}</span></li>`).join('')}</ol><table class="tbl xsteps ck"><thead><tr><th>Step</th><th>Decision</th><th>In the interview</th></tr></thead><tbody>${E.s.map((s,i)=>`<tr><td><b>${i+1}. ${FST[i][1]}</b><span class="xk">${E.sub[i]}</span></td><td>${s[0]}</td><td><q class="say">${esc(s[1])}</q></td></tr>`).join('')}</tbody></table>
+<div class="xfu ck" hidden>${E.fu.map(([q,a,p])=>`<details name="fu"><summary>${esc(q)}</summary><p>${esc(a)} <a class="pg" href="#/${p}">${SEQ[at('#/'+p)].no} ${esc(SEQ[at('#/'+p)].t)}</a></p></details>`).join('')}</div></div>
 ${pager(h)}</div>`;
+ const bs=$$('.xhd .seg button',main);
+ bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(o=>o.setAttribute('aria-pressed',o===b));$('.xsteps',main).hidden=i===1;$('.xfu',main).hidden=i===0;fitPage()});
+ $$('.xfu details',main).forEach(d=>d.addEventListener('toggle',fitPage));
  cur.key=arrows(h)}
 
 /* chapter overview: why the chapter exists, then its pages in order */
@@ -156,30 +170,31 @@ function overviewView(n){
 <ol class="ov-l${pages.length>8?' two':''}">${pages.map(x=>`<li${x.opt?' class="is-opt"':''}><a href="${x.h}"><span class="no">${x.no}</span>${esc(x.t)}${x.opt?' <small class="tag">optional</small>':''}</a></li>`).join('')}</ol></div>
 ${pager(h)}</div>`}
 
-/* a timed round: draw a question, walk the seven stations, see where the time went. It keeps running while another page is open */
-const MOCK=[['Clarify',5,'Who uses it, and what should improve? What does an error cost? End with one estimate: requests per second at the peak.',2],['Metrics',5,'One online metric, one offline metric, and a few guardrails.',2],
- ['Data',5,'What is the label, when does it arrive, and how is it biased?',3],['Features',5,'What is known at request time? What must be fresh, and what can be nightly?',4],
- ['Model',7,'A simple baseline first, then the model you would ship, and why.',4],['Serving',8,'Online or batch? Finish the request path you drew, and split the latency budget.',5],
- ['Monitoring',5,'What can drift, who gets the alert, when do you retrain or roll back?',5],['Q&A',5,'Their questions, then yours.']];
+/* a timed round: draw a question, walk the seven steps, see where the time went. It keeps running while another page is open */
+/* step, minutes, what to cover, page of chapter 3, self-check shown at the end */
+const MOCK=[['Clarify',5,'Who uses it, and what should improve? What does an error cost? What is the hard part? End with one estimate: requests per second at the peak.',2,'Did you name the goal, the scale, the latency limit and the hard part, before any model?'],['Metrics',5,'One online metric, one offline metric, and a few guardrails.',2,'Does the online metric follow from the goal, and could a guardrail stop the launch?'],
+ ['Data',5,'What is the label, when does it arrive, and how is it biased?',3,'Did you say what the logs do not show, and split by time?'],['Features',5,'What is known at request time? What must be fresh, and what can be nightly?',4,'Did every feature have a reason, and the same value in training and serving?'],
+ ['Model',7,'A simple baseline first, then the model you would ship, and why.',4,'Did you spend your best minutes on the hard part, and compare two models by gain and cost?'],['Serving',8,'Online or batch? Finish the request path you drew, and split the latency budget.',5,'Did you give numbers: requests per second, milliseconds per stage, machines?'],
+ ['Monitoring',5,'How do you launch: shadow, canary, A/B test? What can drift, and when do you retrain or roll back?',5,'Did you plan the A/B test, and say what can break, how you would see it and what you do then?'],['Q&A',5,'Their questions, then yours.',0,'Did you ask along the way what they want to hear more about, and answer with trade-offs?']];
 let MK=null;
 function mockView(){
  const h='#/r/mock',Q=QS.filter(q=>q[1]==='Full design'),LAST=MOCK.length;
  const fresh=q=>({q,i:0,used:MOCK.map(()=>0),t0:0});MK=MK||fresh(Math.floor(Math.random()*Q.length));
  const mm=ms=>{const s=Math.floor(Math.abs(ms)/1000);return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
  const bank=()=>{if(MK.t0&&MK.i<LAST){const n=Date.now();MK.used[MK.i]+=n-MK.t0;MK.t0=n}};
- main.innerHTML=`<div class="page rpage mpage"><header class="ph"><h1>Mock design round</h1><p class="lead">Draw a question, start the clock and answer aloud. The minutes are the illustrative plan of <a href="#/c/3/1">3.1</a>.</p></header>
+ main.innerHTML=`<div class="page rpage mpage"><header class="ph"><h1>Mock design round</h1><p class="lead">Start the clock and answer aloud. The minutes are the example plan of <a href="#/c/3/1">3.1</a>.</p></header>
 <div class="body ck"><div class="mk-q"><p id="mkq"></p><button class="btn" type="button" id="mkd">Another question</button></div>
 <div class="mk-t"><b id="mkc" role="timer"></b><div class="mk-b" aria-hidden="true">${MOCK.map(m=>`<span style="flex:${m[1]}"><i></i></span>`).join('')}</div><button class="btn pri" type="button" id="mks"></button><button class="btn" type="button" id="mkn"></button><button class="btn" type="button" id="mkr">Reset</button></div>
-<table class="tbl mk"><thead><tr><th>Station</th><th>What to cover</th><th class="r">Plan</th><th class="r">Used</th></tr></thead><tbody>${MOCK.map((m,i)=>`<tr><td>${m[3]?`<a href="#/c/3/${m[3]}">${i+1}. ${m[0]}</a>`:m[0]}</td><td>${m[2]}</td><td class="r">${m[1]} min</td><td class="r"></td></tr>`).join('')}</tbody></table><p class="mk-o" id="mko" aria-live="polite"></p></div>${pager(h)}</div>`;
+<table class="tbl mk"><thead><tr><th>Step</th><th id="mkh">What to cover</th><th class="r">Plan</th><th class="r">Used</th></tr></thead><tbody>${MOCK.map((m,i)=>`<tr><td>${m[3]?`<a href="#/c/3/${m[3]}">${i+1}. ${m[0]}</a>`:m[0]}</td><td>${m[2]}</td><td class="r">${m[1]} min</td><td class="r"></td></tr>`).join('')}</tbody></table><p class="mk-o" id="mko" aria-live="polite"></p></div>${pager(h)}</div>`;
  const rows=$$('.mk tbody tr',main),segs=$$('.mk-b>span',main);
  /* clock only: runs every half second, and leaves the rest of the page alone */
  function tick(){bank();const tot=MK.used.reduce((a,b)=>a+b,0),c=$('#mkc');c.textContent=`${mm(tot)} / 45:00`;c.className=tot>27e5?'over':'';
   rows.forEach((r,i)=>{const u=MK.used[i],p=MOCK[i][1]*6e4,td=r.lastElementChild;td.textContent=u||i===MK.i&&MK.t0?mm(u):'–';td.classList.toggle('over',u>p);$('i',segs[i]).style.width=Math.min(100,100*u/p)+'%';segs[i].classList.toggle('over',u>p)})}
  function show(){const q=Q[MK.q],end=MK.i>=LAST,began=MK.used.some(u=>u)||MK.t0;$('#mkq').textContent=q[2];
-  $('#mkd').hidden=!!began;$('#mkr').hidden=!began;$('#mks').hidden=end;$('#mkn').hidden=end||!began;$('#mks').textContent=MK.t0?'Pause':began?'Continue':'Start';$('#mkn').textContent=MK.i===LAST-1?'Finish':'Next station';
-  rows.forEach((r,i)=>{if(i===MK.i&&began)r.setAttribute('aria-current','step');else r.removeAttribute('aria-current')});tick();
-  if(end){const x=MK.used.map((u,i)=>[u-MOCK[i][1]*6e4,MOCK[i][0]]).sort((a,b)=>b[0]-a[0])[0],l=SEQ[at(q[3])];
-   $('#mko').innerHTML=`${x[0]>=1000?`You ran over most on <b>${x[1]}</b>, by ${mm(x[0])}.`:'You kept every station within its plan.'} Now compare with <a href="${q[3]}">${l.no||'chapter '+l.mod.n} ${esc(l.no?l.t:l.mod.t)}</a>.`}
+  $('#mkd').hidden=!!began;$('#mkr').hidden=!began;$('#mks').hidden=end;$('#mkn').hidden=end||!began;$('#mks').textContent=MK.t0?'Pause':began?'Continue':'Start';$('#mkn').textContent=MK.i===LAST-1?'Finish':'Next step';
+  rows.forEach((r,i)=>{if(i===MK.i&&began)r.setAttribute('aria-current','step');else r.removeAttribute('aria-current');r.cells[1].textContent=MOCK[i][end?4:2]});$('#mkh').textContent=end?'Check yourself':'What to cover';tick();
+  if(end){const sk=MK.used.slice(0,7).filter(u=>u<6e4).length,x=MK.used.map((u,i)=>[u-MOCK[i][1]*6e4,MOCK[i][0]]).sort((a,b)=>b[0]-a[0])[0],l=SEQ[at(q[3])];
+   $('#mko').innerHTML=`You finished in ${mm(MK.used.reduce((a,b)=>a+b,0))}. ${sk?`${sk===1?'One step':sk+' steps'} got less than a minute.`:x[0]>=1000?`You ran over most on <b>${x[1]}</b>, by ${mm(x[0])}.`:'Every step stayed within its plan.'} Now compare with <a href="${q[3]}">${l.no||'chapter '+l.mod.n} ${esc(l.no?l.t:l.mod.t)}</a> and answer its follow-ups.`}
   else $('#mko').textContent=began?'':'The page to compare with appears at the end.'}
  $('#mkd').onclick=()=>{MK=fresh((MK.q+1+Math.floor(Math.random()*(Q.length-1)))%Q.length);show()};
  $('#mks').onclick=()=>{if(MK.t0){bank();MK.t0=0}else MK.t0=Date.now();show()};
@@ -201,7 +216,7 @@ function refView(r){
   body=`<div class="srcs">${KIND.map(([k,re])=>{const xs=[...by].filter(([u])=>re.test(u));return xs.length?`<section><h2 class="ov-h">${k}</h2><ul>${xs.map(([u,e])=>`<li><a href="${u}" target="_blank" rel="noopener">${nm(u,e.l)}</a> <span class="mut">${e.hs.map(h=>`<a class="pg" href="${h}">${SEQ[at(h)].no}</a>`).join(', ')}</span></li>`).join('')}</ul></section>`:''}).join('')}</div>`}
  else if(r==='drills'){t='From-scratch drills';lead='Write each one from memory, then compare it with the PyTorch built-in. <a href="https://github.com/duoan/TorchCode" target="_blank" rel="noopener">TorchCode</a> has graded versions of most.';
   body=`<table class="tbl stack qtbl"><thead><tr><th>Drill</th><th>Page</th><th>TorchCode</th></tr></thead><tbody>${DRILLS.slice().sort((a,b)=>at(`#/c/${a[1]}/${a[2]}`)-at(`#/c/${b[1]}/${b[2]}`)).map(d=>`<tr><td data-l="Drill">${d[0]}</td><td data-l="Page">${[[d[1],d[2]],...(d[4]||[])].map(p=>lab(`#/c/${p[0]}/${p[1]}`)).join('<br>')}</td><td data-l="TorchCode" class="mut">${d[3]||'–'}</td></tr>`).join('')}</tbody></table>`}
- else{t='14 practice questions';lead='Answer each one aloud with the seven steps of chapter 3, then compare with the page on the right.';
+ else{t=`${QS.length} practice questions`;lead='Answer each one aloud with the seven steps of chapter 3, then compare with the page on the right.';
   body=`<table class="tbl stack qtbl"><thead><tr><th>#</th><th>Question</th><th>Compare with</th></tr></thead><tbody>${['Warm-up','Full design','Follow-up'].map(g=>`<tr class="grp"><td colspan="3">${g}</td></tr>`+QS.filter(q=>q[1]===g).map(q=>`<tr><td data-l="#">${q[0]}</td><td data-l="Question">${q[2]}</td><td data-l="Compare with">${lab(q[3])}</td></tr>`).join('')).join('')}</tbody></table>`}
  main.innerHTML=`<div class="page rpage"><header class="ph"><h1>${t}</h1>${lead?`<p class="lead">${lead}</p>`:''}</header><div class="body ck">${body}</div>${pager(h)}</div>`}
 

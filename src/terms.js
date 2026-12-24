@@ -48,6 +48,8 @@ const TERMS=[
 ['logistic regression','A linear model that outputs a probability.'],
 ['(?<!known )baselines?','The simplest model that works. Every upgrade has to beat it.'],
 ['BM25','A classic keyword-matching score for text search.'],
+['DCN','Deep & cross network: layers that multiply features with each other, next to a normal neural net.'],
+['log loss','Cross-entropy: how surprised the model is by what really happened. Lower is better.'],
 ['Kafka','A log of events: services write to it, jobs read from it.'],
 ['position bias','People click top results more, just because they are on top.'],
 ['graded labels','Labels with levels, e.g. order 3, click 1, nothing 0.'],

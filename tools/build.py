@@ -6,7 +6,7 @@ read = lambda p: (ROOT / p).read_text()
 
 # Script order matters: later files use names defined by earlier ones.
 BEFORE = ['base.js', 'outline.js', 'terms.js', 'math.js', 'formula.js', 'scenes.js', 'figures.js']
-AFTER = ['reference.js', 'engine.js', 'tools.js', 'views.js']
+AFTER = ['reference.js', 'examples.js', 'engine.js', 'tools.js', 'views.js']
 
 
 def node(*args):

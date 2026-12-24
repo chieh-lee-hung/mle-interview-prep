@@ -78,7 +78,7 @@ with torch.no_grad():
 5|    top3 = (index @ q[0]).topk(3).indices.tolist()
 print(clicked[qs[0]].item(), top3)  # 874 [874, …]`}},
 
-{t:'ANN indexes: IVF vs HNSW',nw:1,
+{t:'ANN indexes: IVF vs HNSW',
 one:`Scoring every vector ${K(1)} is exact but too slow for 100 million. An approximate nearest-neighbour (ANN) index checks only a few. IVF groups vectors into lists and scans only the nprobe nearest lists ${K(2)}. HNSW links each vector to M neighbours: long jumps in sparse top layers, then short steps in the bottom one. Both lose a little recall ${K(3)}.`,
 an:SCN.ann,
 num:{h:'HNSW: efSearch buys recall with time, M buys it with memory',src:['HNSW paper','https://arxiv.org/abs/1603.09320']},

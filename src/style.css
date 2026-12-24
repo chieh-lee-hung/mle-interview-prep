@@ -52,6 +52,7 @@ main{min-width:0;padding:28px 40px 56px}
 .t-tr>.t-mod,.t-tr>.t-ref{margin-left:0}
 .t-cs a:hover,.t-ref a:hover,.t-mod>summary:hover{color:var(--ac)}
 .t-cs a{gap:10px;display:grid;grid-template-columns:var(--tn) minmax(0,1fr);align-items:baseline;padding:3px 6px 3px 20px;line-height:1.35;border-radius:6px;font-size:13.5px;padding-left:19px}
+.t-sub{margin:7px 0 2px;padding-left:19px;font-size:12.5px;font-weight:600;color:var(--mut)}
 .t-n{white-space:nowrap;min-width:0;color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
 .t-mod.cur>summary{font-weight:600}
 .t-mod.cur>summary .t-n{color:var(--ink)}
@@ -368,7 +369,21 @@ q.say{display:block;quotes:"\201C" "\201D";font-family:inherit;font-size:var(--s
 .xsteps th{text-align:left;font-size:13px;font-weight:600;color:var(--mut);padding:0 14px 6px 0;border-bottom:1px solid var(--line)}
 .xsteps td{vertical-align:top;border-bottom:1px solid var(--line);padding:5px 16px 5px 0;line-height:1.4}
 .xsteps td:first-child{white-space:nowrap;width:1%}
-.xsteps q.say{font-size:inherit;color:var(--mut);line-height:1.45}
+.xsteps q.say{font-size:inherit;line-height:1.45}
+.xhd{display:flex;align-items:baseline;justify-content:space-between;gap:10px 24px}
+.xhd .one{flex:1}
+.xhd .seg{flex:none}
+.xgrid [hidden]{display:none}
+/* follow-ups: answer aloud, then open the row */
+.xfu{margin-top:8px;border-top:1px solid var(--line)}
+.xfu details{border-bottom:1px solid var(--line)}
+.xfu summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:12px;padding:12px 0;font-weight:600;color:var(--head)}
+.xfu summary::-webkit-details-marker{display:none}
+.xfu summary::before{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--mut);border-bottom:1.5px solid var(--mut);transform:translateY(-2px) rotate(-45deg);transition:transform .15s}
+.xfu details[open]>summary::before{transform:translateY(-3px) rotate(45deg)}
+.xfu summary:hover{color:var(--ac)}
+.xfu p{margin:0;padding:0 0 14px 20px;max-width:52em;line-height:1.55}
+.xfu a.pg{white-space:nowrap}
 .srcs section{break-inside:avoid;margin-bottom:22px}
 .srcs ul{list-style:none;margin:0;padding:0}
 .srcs li{padding:3px 0;line-height:1.4;font-size:var(--fs,15px)}
@@ -376,7 +391,7 @@ q.say{display:block;quotes:"\201C" "\201D";font-family:inherit;font-size:var(--s
 .srcs a.pg:hover{text-decoration:underline}
 .page .xsteps{font-size:var(--fs)}
 .xsteps .xk{display:block;font-size:var(--fss);color:var(--mut);font-weight:400;margin-top:2px}
-.xsteps td:last-child{width:30%}
+.xsteps td:last-child{width:27%;padding-right:0}
 .srcs .ov-h{margin-top:0}
 
 @media (max-width:999px){
@@ -405,6 +420,7 @@ main{padding:22px 18px calc(150px + env(safe-area-inset-bottom))} /* clears the 
 }
 
 @media (max-width:640px){
+.xhd{flex-direction:column}
 .xflow{flex-direction:column}.xflow li,.xflow li:first-child{clip-path:none;padding:6px 10px}
 h1{font-size:24px}
 .bn{display:none}
