@@ -15,7 +15,7 @@ const errors = [], warnings = [];
 const text = s => String(s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const badges = s => [...String(s || '').matchAll(/data-k="(\d)"/g)].map(m => +m[1]);
 const EDGE = ['', 'go', 'both', 'back', 'slow', 'cut', 'off'];
-const ITEM = ['area', 'line', 'bar', 'vx', 'hy', 'dot', 'cell', 'band', 'sc', 'txt'];
+const ITEM = ['area', 'line', 'bar', 'vx', 'hy', 'dot', 'cell', 'band', 'out', 'sc', 'txt'];
 
 function checkPage(page, where) {
   const error = m => errors.push(`${where}: ${m}`), warn = m => warnings.push(`${where}: ${m}`);

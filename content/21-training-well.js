@@ -39,12 +39,12 @@ one:`In a long, narrow valley, plain SGD zigzags across the steep side and crawl
 num:{h:`Adam divides by the size of recent gradients, so every weight keeps pace`,
  f:TX`w ← w − lr × \frac{\k1{\hat{m}}}{\k2{\sqrt{\hat{v}}} + ε}`,
  w:[[TX`\hat{m}`,'m / (1 − β₁ᵗ), m = running average of g'],[TX`\hat{v}`,'v / (1 − β₂ᵗ), v = running average of g²']],src:['Adam paper','https://arxiv.org/abs/1412.6980']},
-plot:{alt:'40 steps on the long, narrow bowl f = ½(x² + 50y²) from (−4, 1.2): grey SGD, colour 1 momentum (same lr and β₁), colour 2 Adam (lr 0.15, β₂ 0.999); SGD is stable only for lr < 2/50 = 0.04 (illustrative)',
+plot:{alt:'40 steps on the long, narrow bowl f = ½(x² + 50y²) from (−4, 1.2), seen from above, darker where the loss is higher: black SGD, colour 1 momentum (same lr as SGD), colour 2 Adam (lr 0.15, same β₁ as momentum, β₂ 0.999); SGD is stable only for lr < 2/50 = 0.04 (illustrative)',
  fix:{alr:0.15},in:[{k:'lr',l:'SGD lr',min:.005,max:.05,step:.001,v:.038,f:r=>r.toFixed(3)},{k:'b',l:'β₁ (momentum)',opts:[[.5,'0.5'],[.9,'0.9'],[.99,'0.99']],v:0}],
  x:{min:-4.5,max:2,l:'x (flat direction)',t:[-4,-3,-2,-1,0,1,2]},y:{min:-1.5,max:1.5,l:'y (steep)',t:[-1,0,1]},
- d:v=>{const P=k=>C21B.path(k,40,v.lr,v.b,v.alr).map(q=>q.map(z=>Math.max(-50,Math.min(50,z))));return[...[1,4,9,16].map(c=>({k:'line',p:rng(0,2*Math.PI,60).map(a=>[Math.sqrt(c)*Math.cos(a),Math.sqrt(c/50)*Math.sin(a)]),c:'mut',w:1})),
-  {k:'line',p:P('sgd'),c:'mut',w:2,l:v.lr>.04?'':'SGD'},{k:'line',p:P('mom'),c:1,w:2,l:'momentum'},{k:'line',p:P('adam'),c:2,w:2.4,l:'Adam'},{k:'dot',x:0,y:0,c:'ac',r:4}]},
- out:v=>{const d=k=>{const x=C21B.dist(k,v);return x>99?'diverged':nf(x,2)};return`Distance left after 40 steps: SGD <b>${d('sgd')}</b> · momentum <b>${d('mom')}</b> · Adam <b>${d('adam')}</b> · `+(v.lr>.04?ok('SGD lr above 2/50: the steep axis blows up',0):C21B.dist('mom',v)>C21B.dist('sgd',v)?ok('β₁ too high: momentum overshoots and circles',0):'SGD: lr capped by the steep axis, so x crawls')}},
+ d:v=>{const P=k=>C21B.path(k,40,v.lr,v.b,v.alr).map(q=>q.map(z=>Math.max(-50,Math.min(50,z))));return[...[1,4,10,20,36,56,80,108].map(c=>({k:'out',p:rng(0,2*Math.PI,90).map(a=>[Math.sqrt(c)*Math.cos(a),Math.sqrt(c/50)*Math.sin(a)]),c:'ac',op:.055})),{k:'txt',x:0,y:1.3,l:'high loss'},
+  {k:'line',p:P('sgd'),c:'ink',w:1.6,l:v.lr>.04?'':'SGD'},{k:'line',p:P('mom'),c:1,w:2.4,l:'momentum'},{k:'line',p:P('adam'),c:2,w:2.4,l:'Adam'},{k:'dot',x:0,y:0,c:'ink',r:4,l:'lowest loss'}]},
+ out:v=>{const d=k=>{const x=C21B.dist(k,v);return x>99?'diverged':nf(x,2)};return`Distance left after 40 steps: SGD <b>${d('sgd')}</b> · momentum <b>${d('mom')}</b> · Adam <b>${d('adam')}</b> · `+(v.lr>.04?ok('SGD lr above 2/50: the steep axis blows up',0):v.b>=.9?ok('β₁ too high for this lr: momentum overshoots',0):v.lr<=.02?'SGD: no zigzag at this small lr, but x crawls':'SGD: lr capped by the steep axis, so x crawls')}},
 fx:`A common mistake is to add an L2 penalty to the loss and train with Adam. The penalty is then divided by √v̂ like everything else, so weights with big gradients barely shrink. AdamW shrinks every weight directly instead, w −= lr · wd · w ${K(3)}. In the plot, set β₁ to 0.9: at the same lr, momentum now takes steps about 1/(1 − β₁) = 10 times bigger and overshoots, so you would lower its lr.`,
 code:{src:`import torch
 torch.manual_seed(0)

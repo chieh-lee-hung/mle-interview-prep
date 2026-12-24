@@ -536,11 +536,11 @@ Object.assign(FIG,(()=>{
    return size(W,h)}};
 
  /* 22.2: real crc32 rows of real ids, and the two table sizes to scale */
- const hashing={alt:'Three user ids go through crc32 mod 1,000,000. u_83721 and u_1079027 land in the same row, 896,966, and must share its 64 numbers; u_131 has row 655,931. With 10 million IDs in 1 million rows, about 10 IDs share each row. A history of four item ids is the mean of its rows. To scale: a table with one row for each of 10 million ids takes 2.56 GB, the hashed table 256 MB',
+ const hashing={alt:'Three user ids go through crc32 mod 1,000,000. u_83721 and u_1079027 land in the same row, 896,966, and must share its 64 numbers; u_131 has row 655,931. With 10 million IDs in 1 million rows, about 10 IDs share each row. To scale: a table with one row for each of 10 million ids takes 2.56 GB, the hashed table 256 MB',
   h:W=>W>=440?296:316,min:240,
   still(W,H){
    const m=W>=440,wide=W>=540,R=rnd(8),iw=m?W*.23:W*.3,tx=m?W*.44:W*.44,tw=W-tx-1,sH=66,top=28,gh=H-top-sH-(m?20:20),rows=['655,931','…','896,966','…'],rh=gh/4;let h='';
-   h+=text(0,9,'user_id',{b:1})+title(m?iw+(wide?22:12):iw-2,9,'crc32',1)+title(tx+(m?0:22),9,m?'Embedding table: 1 M rows × 64':'1 M rows × 64',2);
+   h+=text(0,9,'user_id',{b:1})+title(m?iw+(wide?22:12):iw-2,9,'crc32',1)+text((m?iw+(wide?22:12):iw-2)+24,26,'mod 1 M')+title(tx+(m?0:22),9,m?'Embedding table: 1 M rows × 64':'1 M rows × 64',2);
    h+=box(tx,top,tw,gh,K(2));
    const vec=(x,y,w,n,c,sd)=>{const r=rnd(sd),b=w/n;let o='';for(let i=0;i<n;i++)o+=`<rect x="${f(x+i*b)}" y="${f(y-7)}" width="${f(b-1)}" height="14" fill="${c}" fill-opacity="${(.12+.8*r()).toFixed(2)}"/>`;return o},nx=tx+(m?66:58);
    rows.forEach((s,i)=>{const y=top+rh*(i+.5),sh=i===2;if(sh)h+=rect(tx+3,y-rh/2+2,tw-6,rh-4,HOT,.12);h+=text(tx+8,y,s,{b:sh,c:sh?HOT:''})+(i===3?text(nx,y,m?'about 10 IDs share each row':'10 IDs per row',{b:1,c:HOT}):i%2?'':vec(nx,y,W-nx-8,m?24:14,sh?HOT:K(2),i+3))});
@@ -549,7 +549,7 @@ Object.assign(FIG,(()=>{
    /* sizes */
    const y0=H-sH+4,L=m?W*.3:W*.36,U=(W-L-(m?64:58));h+=line(0,y0-10,W,y0-10,LINE);
    [['one row per ID, 10 M',1,'2.56 GB',GREY,.55],['hashed, 1 M rows',.1,'256 MB',K(2),.9]].forEach(([s,v,t,c,o],i)=>{const y=y0+10+i*24;h+=text(0,y,m?s:['10 M rows','1 M rows'][i],{b:i})+rect(L,y-8,U*v,16,c,o)+text(L+U*v+7,y,t,{b:1,c:i?K(2):''})});
-   if(m)h+=text(W,y0+34,wide?'own rows for the frequent IDs':'own rows if frequent',{a:'end',b:1,c:OK});
+   if(m)h+=text(W,y0+34,wide?'better: own rows for frequent IDs':'better: own rows if frequent',{a:'end',b:1,c:OK});
    return size(W,h)}};
 
  /* 25.3: W, A and B to scale, and the memory of a 7B model */
@@ -560,7 +560,7 @@ Object.assign(FIG,(()=>{
    h+=title(0,9,m?'W: frozen':'W frozen',1)+`<rect x="1" y="${y}" width="${f(s)}" height="${f(s)}" rx="3" fill="${mix(K(1),16)}" stroke="${K(1)}" stroke-width="1.4"/>`+hatch(1,y,s,s,mix(K(1),28))+text(1+s/2,cy-9,'16.8 M',{a:'middle',b:1,c:INK,h:1})+text(1+s/2,cy+10,m?'4,096 × 4,096':'weights',{a:'middle',c:INK,h:1});
    x=s+(wide?18:12);h+=text(x,cy,m?'+ α/r ×':'+',{b:1})+(m?title(x+(wide?14:10),cy-22,'',3):'');x+=m?(wide?58:52):16;
    h+=title(x,9,m?'B and A: trained':'B, A trained',2)+rect(x+2,y,1.1,s,K(2))+text(x+10,y+s-9,m?'B: 4,096 × 8':'B',{b:1,c:K(2)})+rect(x+18,y,s,1.1,K(2))+text(x+18,y+15,m?'A: 8 × 4,096':'A',{b:1,c:K(2)});
-   h+=text(x+18,cy-9,'65,536: 0.39%',{b:1,c:INK})+text(x+18,cy+9,m?'drawn too thick':'too thick');
+   h+=text(x+18,cy-9,'65,536: 0.39%',{b:1,c:INK})+text(x+18,cy+9,'not to scale');
    const sx=W-s-1;if(m){h+=title(sx,9,'Merged',4)+`<rect x="${f(sx)}" y="${y}" width="${f(s)}" height="${f(s)}" rx="3" fill="${mix(K(4),18)}" stroke="${K(4)}" stroke-width="1.4"/>`+text(sx+s/2,cy-9,'same shape',{a:'middle',b:1,c:INK})+text(sx+s/2,cy+10,'no extra cost',{a:'middle',c:INK})+arr(sx-(wide?28:20),cy,sx-5,cy,K(4))}
    /* memory */
    const y0=H-low+14,L=m?104:62,U=(W-L-60)/112;h+=line(0,y0-16,W,y0-16,LINE);
@@ -1458,7 +1458,7 @@ Object.assign(FIG,(()=>{
    return size(W,h)}};
 
  /* ---------- chapters 21 to 25, second round ---------- */
- const embed={alt:'The word unhappiness is cut into un, happi, ness, which get the ids 0, 1 and 2. The embedding table has one row of 8 numbers per id; rows 0, 1 and 2 are copied out in that order. Below, the text the cat cat has the ids 3, 4, 4, so row 4 is copied twice',
+ const embed={alt:'The word unhappiness is cut into un, happi, ness, which get the ids 0, 1 and 2. The embedding table has one row of 8 numbers per id; each id points to its row, so the word becomes rows 0, 1 and 2. Below, the text the cat cat has the ids 3, 4, 4, so row 4 is copied twice',
   h:W=>W>=440?250:262,min:222,
   still(W,H){
    const m=W>=440,wide=W>=540,rh=Math.min(24,(H-62)/8),E=[['-1.13','-1.15','-0.25','-0.43'],['0.32','-1.26','0.35','0.31'],['-1.35','-1.70','0.57','0.79'],['-0.22','-0.74','0.56','0.26'],['1.20','0.08','-1.20','0.00']];let h='';
@@ -1653,7 +1653,7 @@ Object.assign(FIG,(()=>{
   still(W,H){
    const m=W>=440,wide=W>=540,gap=m?30:0,pw=m?(W-gap)/2:W,ph=(m?H:H/2)-(m?72:62),YT=[5,17];let h='';
    const panel=(X,y0,t,k,s)=>{const top=y0+24,Y=v=>top+ph*(1-(v-YT[0])/(YT[1]-YT[0]));h+=k?title(X,y0+10,t,k):text(X,y0+10,t,{b:1});h+=line(X,Y(8.25),X+pw,Y(8.25),OK,' stroke-width="1.6" stroke-dasharray="5 4"');h+=text(X,top+ph+(m?34:28),s,{b:1});return Y};
-   const Y=panel(0,0,wide?'Boosting: one after another':'Boosting: in sequence',2,wide?'each tree fixes what is left: cuts bias':'fixes what is left: cuts bias'),B=[['mean',14.08],['1',13.61],['2',13.24],['10',11.51],['30',10.32],['100',8.749]],cx=i=>26+i*(pw-(m?52:58))/5;
+   const Y=panel(0,0,wide?'Boosting: prediction after n trees':'Boosting: after n trees',2,wide?'each tree fixes what is left: cuts bias':'fixes what is left: cuts bias'),B=[['mean',14.08],['1',13.61],['2',13.24],['10',11.51],['30',10.32],['100',8.749]],cx=i=>26+i*(pw-(m?52:58))/5;
    h+=path('M'+B.map((b,i)=>`${f(cx(i))} ${f(Y(b[1]))}`).join('L'),K(2),2)+B.map((b,i)=>dot(cx(i),Y(b[1]),4.5,K(2))+text(cx(i),Y(b[1])-13,b[1].toFixed(1),{a:'middle',b:1,h:1})+text(cx(i),24+ph+12,b[0],{a:'middle'})).join('');h+=text(0,Y(8.25)-10,'true y = 8.3',{b:1,c:OK,h:1})+text(cx(5)+(m?10:12),24+ph+12,m?'':'trees');
    const X=m?pw+gap:0,y0=m?0:H/2+4,Z=panel(X,y0,wide?'Random forest: all at once':'Forest: in parallel',0,wide?'the average is steadier: cuts variance':'averaging cuts variance'),T=[6.4,11.6,9.2,9.2,6.9,6.4,11.6,6.9,15.9,9.8,11.6,13.7],tx=i=>X+10+i*(pw-(m?86:80))/11;
    h+=T.map((v,i)=>dot(tx(i),Z(v),4,GREY,.8)).join('')+text(X,y0+24+ph+12,'one dot = one deep tree');
@@ -1693,4 +1693,40 @@ Object.assign(FIG,(()=>{
    pan(0,m?'Sudden jump':'Sudden',[.68,.61,.5,.41],['.68','.61','.50','.41'],m?'a bad row, or log(0)':'bad row, log(0)',m?wide?'check the inputs, then the loss function':'check inputs, then the loss':'check inputs');
    pan(1,m?'Growing':'Growing',[36,48,65,88,118],['36','48','65','88','118'],m?'learning rate too high':'lr too high',m?wide?'infinite at step 287, then NaN: lower lr':'inf at step 287: lower lr':'lower lr');
    return size(W,h)}};
- return{memory,labels,rag,context,phases,recsys,shifts,towers,fusion,cuts,stale,calls,policy,selective,backtest,pr,rare,kv,explore,velocity,imbalance,grammar,hashing,lora,index,split,joins,suspect,cache,bm25,pack,kappa,paired,shapes,norms,attn,heads,future,nucleus,sft,agent,families,capacity,rescore,stations,overrun,ndcg,loglab,ladder,rollout,evalnoise,downs,peek,checks,logbias,draft,power,registry,release,alarms,ksgap,rescale,reweight,saleday,rerank,gate,fanout,stuckrun,goldset,reliab,verbosity,quant,routing,receipt,waits,factors,cold,feeds,cheaper,reasons,stock,onepipe,tools,absplit,fresh,layers,ragcases,guards,busyprice,degrees,ginisplit,tblock,embed,conv,rope,temp,beamtree,spec,shiftone,hack,fits,shrink,lossline,softtab,lossshare,ranklosses,dots80,bigmiss,boostwalk,threemodels,pipefold,nanloss}})());
+ /* 22.4: eight tokens read one by one or at once, and the gradient of the code's h = 0.9 h, 50 steps back */
+ const rnnfade={alt:'Left: eight tokens, The cat that ate the fish was full. The RNN fills one cell of the grid per step, so it needs 8 steps; attention reads all eight in 1 step. Right: 51 bars, the gradient that arrives at each step on the way back from step 50, times 0.9 per step: 1 at the end, 0.35 ten steps back, 0.07 at 25 steps, 0.005 at the start. Attention links token 50 to token 1 directly',
+  h:W=>W>=440?226:216,min:190,
+  still(W,H){
+   const m=W>=440,wide=W>=540,gap=m?30:16,pl=W*(wide?.4:.44),X=pl+gap,pr=W-X,k1=K(1),k2=K(2),top=26,B=H-24,rh=(B-top)/8,lw=m?34:30,ga=m?16:10,cw=(pl-lw-ga)/9.4;let h='';
+   h+=title(0,9,wide?'Reading 8 tokens':'8 tokens',1)+title(X,9,wide?'Gradient on its way back: × 0.9 per step':m?'Gradient back: × 0.9 a step':'Gradient: × 0.9',2);
+   ['The','cat','that','ate','the','fish','was','full'].forEach((w,i)=>{const y=top+i*rh;h+=text(0,y+rh/2,w,{c:INK});
+    for(let j=0;j<8;j++)h+=rect(lw+j*cw+1,y+1,cw-2,rh-2,i===j?k1:GREY,i===j?.9:.1);
+    if(i<7)h+=path(`M${f(lw+(i+1)*cw-1)} ${f(y+rh/2)}H${f(lw+(i+1.5)*cw)}V${f(y+rh+1)}`,k1,1.6);
+    h+=rect(lw+8*cw+ga,y+1,cw*1.4,rh-2,OK,.8)});
+   h+=text(m?lw:0,B+14,m?'RNN: 8 steps':'RNN: 8',{b:1,c:k1})+text(pl,B+14,m?'attention: 1':'att.: 1',{a:'end',b:1,c:OK});
+   const n=51,bw=pr/n,t0=top+(m?34:32),bh=B-t0,x=t=>X+(t+.5)*bw,v=t=>.9**(50-t);
+   for(let t=0;t<n;t++)h+=rect(X+t*bw+.5,B-Math.max(1.5,v(t)*bh),bw-1,Math.max(1.5,v(t)*bh),t?k2:HOT,.85);
+   h+=line(X,B,W,B,RULE)+arr(x(50),top+10,x(0),top+10,OK,' stroke-width="2.2"')+text((X+W)/2,top+10,m?'attention: one direct step':'attention: 1 step',{a:'middle',b:1,c:OK,h:1});
+   for(const[t,l]of[[25,'0.07'],[40,'0.35']])h+=text(x(t)-3,B-v(t)*bh-8,l,{a:'end',b:1,c:k2});
+   h+=text(x(50)+bw/2,t0-7,'1',{a:'end',b:1,c:k2})+text(X,B-14,'0.005',{b:1,c:HOT})+text(X,B+14,'start')+text(W,B+14,'step 50',{a:'end'});
+   return size(W,h)}};
+
+ /* 25.4: one preference pair, used in two ways; the DPO numbers give the m and the loss of the code (4.3, 0.50) */
+ const prefpair={alt:'One pair for the prompt How long do refunds take: chosen, 5 working days; rejected, Soon, I promise. RLHF trains a reward model on such pairs, lets it score new answers (About 5 days +1.6, It depends +0.1, Right away −1.4), and reinforcement learning makes high scores likelier. DPO needs no reward model: against the reference model the log-probability of the chosen answer went up by 2.4 and that of the rejected one down by 1.9, so the margin m is 4.3 and the loss at beta 0.1 falls from 0.69 to 0.50',
+  h:W=>W>=440?256:250,min:192,
+  still(W,H){
+   const m=W>=440,wide=W>=540,gap=m?28:14,pw=(W-gap)/2,X=pw+gap,k2=K(2),y0=74,B=H-10,s=(B-y0-14)/4;let h='';
+   h+=title(0,9,m?'One pair for “How long do refunds take?”':'“How long do refunds take?”',1);
+   [[0,OK,m?'✓ chosen: 5 working days':'✓ 5 working days'],[X,HOT,m?'✗ rejected: Soon, I promise!':'✗ Soon, I promise!']].forEach(([x,c,t])=>{h+=rect(x,24,pw,26,c,.15)+text(x+10,37,t,{b:1,c:INK})});
+   h+=text(0,y0,wide?'RLHF: a reward model scores new answers':m?'RLHF: score new answers':'RLHF: new answers',{b:1})+title(X,y0,wide?'DPO: the pair, against a reference':m?'DPO: only the pair':'DPO',2);
+   const ys=[1,2,3].map(i=>y0+14+s*(i-.5)),lw=m?84:0,cx=lw+(pw-lw)*.44,u=(pw-lw)*.27;
+   [['About 5 days',1.6,OK,'5 days'],['It depends',.1,GREY,'depends'],['Right away!',-1.4,HOT,'right away']].forEach(([t,r,c,t2],i)=>{const y=ys[i],w=Math.abs(r)*u*.82;
+    h+=rect(r>0?cx:cx-w,y-9,Math.max(3,w),18,c,.8);if(!m){h+=text(cx+(r>0?-7:7),y,t2,{a:r>0?'end':'start',c:INK})+(w>30?text(r>0?cx+w/2:cx-w/2,y,(r>0?'+':'−')+Math.abs(r),{a:'middle',b:1,c:ON}):text(cx+w+6,y,'+'+r,{b:1,c:INK}));return}h+=text(0,y,t,{c:INK})+text(r>0?cx+Math.max(3,w)+6:cx-w-6,y,(r>0?'+':'−')+Math.abs(r),{a:r>0?'start':'end',b:1,c:c===GREY?INK:c})});
+   h+=line(cx,ys[0]-14,cx,ys[2]+14,INK,' stroke-width="1.4"')+text(0,ys[2]+s,wide?'RL lifts high scores, KL keeps π near π<tspan dy="3" font-size="10">ref</tspan>':m?'then RL: high scores likelier':'RL: high = likelier',{b:1});
+   const zx=X+pw*.45,q=pw*.45/2.7,ax=v=>zx+v*q;
+   h+=line(zx,ys[0]-14,zx,ys[2]+14,INK,' stroke-width="1.4"')+arr(zx,ys[0],ax(2.4),ys[0],OK,' stroke-width="3"')+arr(zx,ys[1],ax(-1.9),ys[1],HOT,' stroke-width="3"');
+   h+=text(zx-7,ys[0],m?'chosen +2.4':'+2.4',{a:'end',b:1,c:OK})+text(zx+7,ys[1],m?'rejected −1.9':'−1.9',{b:1,c:HOT});
+   h+=rect(ax(-1.9),ys[2]-10,4.3*q,20,k2)+text(ax(.25),ys[2],'m = 4.3',{a:'middle',b:1,c:ON})+title(X,ys[2]+s,wide?'loss at β = 0.1: 0.69 → 0.50':m?'loss 0.69 → 0.50':'0.69 → 0.50',3);
+   return size(W,h)}};
+
+ return{rnnfade,prefpair,memory,labels,rag,context,phases,recsys,shifts,towers,fusion,cuts,stale,calls,policy,selective,backtest,pr,rare,kv,explore,velocity,imbalance,grammar,hashing,lora,index,split,joins,suspect,cache,bm25,pack,kappa,paired,shapes,norms,attn,heads,future,nucleus,sft,agent,families,capacity,rescore,stations,overrun,ndcg,loglab,ladder,rollout,evalnoise,downs,peek,checks,logbias,draft,power,registry,release,alarms,ksgap,rescale,reweight,saleday,rerank,gate,fanout,stuckrun,goldset,reliab,verbosity,quant,routing,receipt,waits,factors,cold,feeds,cheaper,reasons,stock,onepipe,tools,absplit,fresh,layers,ragcases,guards,busyprice,degrees,ginisplit,tblock,embed,conv,rope,temp,beamtree,spec,shiftone,hack,fits,shrink,lossline,softtab,lossshare,ranklosses,dots80,bigmiss,boostwalk,threemodels,pipefold,nanloss}})());

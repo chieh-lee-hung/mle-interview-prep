@@ -17,7 +17,7 @@ plot:{alt:'Gap between v2 and v1 with its 95% interval (unpaired) as the eval se
   o.push({k:'band',p:ns.map(n=>[n,S.g-S.cg(n),S.g+S.cg(n)]),c:3},{k:'line',p:ns.map(n=>[n,S.g]),c:3,l:'overall'},
    {k:'band',p:ns.map(n=>[n,-v.dr-S.ch(n),-v.dr+S.ch(n)]),c:'hot'},{k:'line',p:ns.map(n=>[n,-v.dr]),c:'hot',l:'hard slice'});
   if(S.nh<=2e4)o.push({k:'vx',x:Math.max(S.nh,100),c:'hot',l:'drop visible'});return o},
- out:v=>{const S=C11S(v.h/100,v.dr),r=n=>n>2e5?'over 200k':nf(Math.round(n/50)*50);return`${v.h}% hard items, easy +5, hard −${v.dr}: overall ${S.g>0?'+':''}<b>${nf(S.g,1)}</b> pts, needs ≈ ${r(S.no)} items · hard-slice drop: ≈ <b>${r(S.nh)}</b> items (${S.nh>2e5?'over 200k':nf(Math.round(S.nh/50)*50*v.h/100)} hard ones) at 80% power; a paired test needs fewer (11.4)`}},
+ out:v=>{const S=C11S(v.h/100,v.dr),r=n=>n>2e5?'over 200k':'≈ '+nf(Math.round(n/50)*50);return`${v.h}% hard items, easy +5, hard −${v.dr}: overall ${S.g>0?'+':''}<b>${nf(S.g,1)}</b> pts, needs ${r(S.no)} items · hard-slice drop: <b>${r(S.nh)}</b> items (${S.nh>2e5?'over 200k':nf(Math.round(S.nh/50)*50*v.h/100)} hard ones) at 80% power; a paired test needs fewer (11.4)`}},
 fx:`The golden set only works while the system has never seen it. Once items leak into prompts or fine-tuning data, scores rise without the system getting better; this is contamination. So keep the set out of both and check for overlap. Then read every slice: in the plot, the overall line can show a gain while the hard slice drops, and that drop needs far more items to show.`,
 code:{src:`import re
 import pandas as pd

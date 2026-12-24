@@ -277,6 +277,7 @@ q.say{display:block;quotes:"\201C" "\201D";font-family:inherit;font-size:var(--s
 .seg button[aria-pressed="true"]{background:var(--sel);color:var(--ac);font-weight:600}
 .seg button:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
 .pl text.cv{stroke:none;font-weight:600}
+.pl.hm text{stroke-opacity:.45}
 .ci[hidden]{display:none}
 
 /* Code */

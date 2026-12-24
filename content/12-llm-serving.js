@@ -34,7 +34,7 @@ plot:{alt:'Ideal roofline on one A100 (312 TFLOP/s bf16, 2.0 TB/s): time per for
  d:V=>{const f=C12R(V.P,V.q),T=2**V.b,xs=rng(0,14,57).map(e=>2**e),lo=xs.filter(x=>x<=f.r).concat([f.r]),hi=[f.r].concat(xs.filter(x=>x>f.r)),o=[];
   if(V.q!==2){const g=C12R(V.P,2);o.push({k:'line',p:xs.filter(x=>x<g.r).concat([g.r]).map(x=>[x,g.t(x)]),c:'mut',dash:1,l:'bf16'})}
   o.push({k:'line',p:lo.map(x=>[x,f.t(x)]),c:4,l:'memory-bound'},{k:'line',p:hi.map(x=>[x,f.t(x)]),c:3,l:'compute-bound'},{k:'dot',x:T,y:f.t(T),c:T<f.r?4:3});return o},
- out:V=>{const f=C12R(V.P,V.q),g=C12R(V.P,2),T=2**V.b,t=f.t(T),Q={2:'bf16',1:'int8',.5:'int4'}[V.q];return`${nf(T)} token${T>1?'s':''}/pass, ${V.P}B ${Q}: <b>${nf(t,1)} ms</b>, ${T<f.r?'memory-bound':'compute-bound'} → <b>${nf(T/t*1000)}</b> tokens/s`+(T<f.r&&T>1?`, or ≈ <b>${nf(Math.round(T/(t+T*2000*131072/2e12*1000)*10)*100)}</b> once each request also reads its KV cache of 2,000 tokens (23.5)`:'')+` · ridge at ${nf(f.r)} tokens`+(V.q!==2?` · bf16 ${nf(g.t(T)/t,1)}× slower`:'')}},
+ out:V=>{const f=C12R(V.P,V.q),g=C12R(V.P,2),T=2**V.b,t=f.t(T),Q={2:'bf16',1:'int8',.5:'int4'}[V.q];return`${nf(T)} token${T>1?'s':''}/pass, ${V.P}B ${Q}: <b>${nf(t,1)} ms</b>, ${T<f.r?'memory-bound':'compute-bound'} → <b>${nf(T/t*1000)}</b> tokens/s`+(T<f.r&&T>1?`, or ≈ <b>${nf(Math.round(T/(t+T*2000*131072/2e12*1000)*10)*100)}</b> once each request also reads its KV cache of 2,000 tokens (23.5)`:'')+` · ridge at ${nf(f.r)} tokens`+(V.q!==2?(g.t(T)/t<1.05?' · same speed as bf16':` · bf16 ${nf(g.t(T)/t,1)}× slower`):'')}},
 fx:`The two phases share one GPU, so one long prompt in prefill stalls everyone who is decoding; chunked prefill helps. A whole answer takes TTFT (queue + prefill) + output tokens × time per output token (TPOT), here with no queue 0.09 + 300 × 0.007 ≈ 2.2 s, so a shorter answer saves time and money. In the plot, move up to the ridge: below it, more tokens cost little extra time, until the KV caches are as large as the weights.`,
 code:{src:`import torch
 
@@ -162,15 +162,15 @@ print(len(system) // B * B)    # 1488 in full blocks`}},
 one:`With an API you pay per token, and input ${K(1)} and output ${K(2)} tokens have different prices, with cached input much cheaper. When you host the model yourself you pay for GPU hours instead, so the cost per token is dollars per hour divided by output tokens per hour ${K(3)}.`,
 an:FIG.receipt,
 num:{h:`An API bills tokens; your own GPU bills hours`,
- f:[TX`\text{API: } \k1{n_{in} × price_{in} + n_{cached} × price_{cached}} + \k2{n_{out} × price_{out}}`,TX`\text{own GPU: } \k3{\frac{\text{$ per hour}}{\text{output tokens per hour}}} × (n_{out} + \frac{n_{in}}{10})`],
+ f:[TX`\text{API: } \k1{n_{in} × price_{in} + n_{cached} × price_{cached}} + \k2{n_{out} × price_{out}}`,TX`\text{own GPU: } \k3{\frac{\text{$ per hour}}{\text{average output tokens per hour}}} × (n_{out} + \frac{n_{in}}{10})`],
  w:[['n','tokens in the request: new input, cached input, output'],['10','prefill reads input about 10 times faster (assumed)']],calc:1},
-plot:{alt:'Cost per day, API vs self-hosted (illustrative: API $3 input, $0.30 cached input, $15 output per 1M tokens, 300 output tokens; a replica = 8 GPUs at $2/h, prefill 10× faster than decode, sized for a 3× peak at half load, at least one replica; engineering time not counted)',
+plot:{alt:'Cost per 1,000 requests against requests per day, API vs self-hosted (illustrative: API $3 input, $0.30 cached input, $15 output per 1M tokens, 300 output tokens; a replica = 8 GPUs at $2/h, prefill 10× faster than decode, sized for a 3× peak at half load, at least one replica; engineering time not counted)',
  fix:{r:2000},in:[{k:'n',l:'Prompt',min:200,max:8000,step:100,v:2000,u:' tokens'},{k:'c',l:'Cached',opts:[[0,'0%'],[.5,'50%'],[.75,'75%'],[.9,'90%']],v:2}],
- x:{min:1e3,max:1e7,log:1,l:'requests per day (log scale)',t:[[1e3,'1k'],[1e4,'10k'],[1e5,'100k'],[1e6,'1M'],[1e7,'10M']]},y:{min:1,max:1e6,log:1,l:'$ / day',t:[[1,'$1'],[1e3,'$1k'],[1e6,'$1M']]},
- d:V=>{const F=C12H(V.n,V.c,V.r),xs=rng(3,7,161).map(e=>10**e),o=[{k:'line',p:xs.map(x=>[x,F.api(x)]),c:1,l:'API'},{k:'line',p:xs.map(x=>[x,F.own(x)]),c:3,l:'self-hosted'}];
-  const b=F.be();if(b)o.push({k:'vx',x:b,c:'mut',l:'break-even'});return o},
- out:V=>{const F=C12H(V.n,V.c,V.r),b=F.be();return(b?`8 GPUs per replica at $2/h, sized for a 3× peak at half load (2.1): self-hosting is clearly cheaper from ≈ <b>${nf(+b.toPrecision(2))}</b> requests/day`:'The API stays cheaper at 10M requests/day')+` · at 1M/day: API <b>$${nf(F.api(1e6))}</b> vs self-hosted <b>$${nf(F.own(1e6))}</b> (${F.k(1e6)} replicas)`}},
-fx:`Cost creeps up as prompts get longer and retries add calls. So log tokens per request and per use case, and alert on cost per request. To size your own GPUs, take requests/s at the peak × tokens per request ÷ tokens/s per replica ÷ 0.5. The $2.22 needs a GPU that is busy all day; sized for the peak it is busy one sixth of the time, so count about $13. The plot leaves out the engineers who run it, so the real break-even is higher.`,
+ x:{min:1e4,max:1e7,log:1,l:'requests per day (log scale)',t:[[1e4,'10k'],[1e5,'100k'],[1e6,'1M'],[1e7,'10M']]},y:{min:0,l:'$ per 1,000 requests',f:r=>'$'+nf(r)},
+ d:V=>{const F=C12H(V.n,V.c,V.r),A=F.api(1e3),top=A*3.4,xs=rng(4,7,601).map(e=>10**e),own=xs.map(x=>[x,F.own(x)/x*1e3]).filter(q=>q[1]<=top),x0=xs.find(x=>F.own(x)<=F.api(x))||1e7,o=[{k:'line',p:[[1e4,A],[1e7,A]],c:1,w:2.6,l:'API'},{k:'line',p:own,c:3,w:2.6,l:'own GPUs'},...(x0>2.4e4?[{k:'txt',x:1.15e4,y:A*.2,l:'API cheaper',a:'start',c:1}]:[])];
+  const b=F.be();if(b)o.push({k:'vx',x:b,c:3,l:'own GPUs cheaper'});return o},
+ out:V=>{const F=C12H(V.n,V.c,V.r),b=F.be();return(b?`8 GPUs per replica at $2/h, sized for a 3× peak at half load (2.1): self-hosting is clearly cheaper from ≈ <b>${nf(+b.toPrecision(2))}</b> requests/day`:'The API stays cheaper at 10M requests/day')+` · at 1M/day: <b>$${(F.api(1e6)/1e3).toFixed(2)}</b> vs <b>$${(F.own(1e6)/1e3).toFixed(2)}</b> per 1,000 (${F.k(1e6)} replicas)`}},
+fx:`Cost creeps up as prompts get longer and retries add calls. So log tokens per request and per use case, and alert on cost per request. To size GPUs, take requests/s at the peak × tokens per request ÷ tokens/s per replica ÷ 0.5. The $2.22 needs a GPU busy all day; sized for the peak it is busy one sixth of the time, so count about $13. Each jump in the plot is one more replica; engineers are not counted, so the real break-even is higher.`,
 code:{src:`p_in, p_cached, p_out = 3.0, 0.30, 15.0  # $ / 1M
 n_in, n_out, cached = 2_000, 300, 0.75   # assumed
 
@@ -190,12 +190,12 @@ print(round(1000 * (cost_in + cost_out), 2))  # 6.45
 {k:1,t:'Case: p95 latency spikes at peak',
 one:`Every evening, p95 latency jumps from 12 s to 60 s ${K(2)}. The model is not slower, because time per token stays flat. The extra time is spent waiting in the queue ${K(1)} before a request even reaches the GPU.`,
 an:FIG.waits,
-num:{h:`One server at 90% load: the mean time is 10 times the service time`,
+num:{h:`One server at 90% load: mean time = 10 × service time`,
  f:TX`\text{mean time} = \frac{\text{service time}}{1 − ρ}`,
  w:[['ρ','load: share of time busy'],['1 − ρ','0.1 at 90% load, so × 10']],src:['M/M/1 queue','https://en.wikipedia.org/wiki/M/M/1_queue']},
 plot:{alt:'p95 time in system for an M/M/c queue (Erlang C) with 2 s mean service time, vs load; dashed: one server (M/M/1). Simplification: FIFO, exponential arrivals and service, each server handles one request at a time; a real LLM server batches',
- in:[{k:'c',l:'Servers',min:1,max:16,step:1,v:1},{k:'r',l:'Load',min:.1,max:.98,step:.02,v:.9,f:r=>r.toFixed(2)}],
- x:{min:0,max:1,l:'load (share of capacity in use)',t:[0,.25,.5,.75,1]},y:{min:0,max:130,l:'s',t:[0,60,120]},
+ in:[{k:'c',l:'Servers',min:1,max:16,step:1,v:1},{k:'r',l:'Load',min:.1,max:.94,step:.02,v:.9,f:r=>r.toFixed(2)}],
+ x:{min:0,max:1,l:'load (share of capacity in use)',t:[0,.25,.5,.75,1]},y:{min:0,max:130,l:'p95 latency, s',t:[0,60,120]},
  d:V=>{const xs=rng(0,.98,50),o=[{k:'hy',y:15,l:'target 15 s',c:'hot'}];if(V.c>1)o.push({k:'line',p:xs.map(r=>[r,C10Q9(1,r)]).filter(q=>q[1]<=125),c:'mut',dash:1,l:'1 server'});
   o.push({k:'line',p:xs.map(r=>[r,C10Q9(V.c,r)]).filter(q=>q[1]<=125),c:2,l:V.c+(V.c>1?' servers':' server')},{k:'dot',x:V.r,y:Math.min(C10Q9(V.c,V.r),130),c:2});return o},
  out:V=>{const p=C10Q9(V.c,V.r),q=C10Q9(1,V.r);let m=0;for(let r=.01;r<.999;r+=.01)if(C10Q9(V.c,r)<=15)m=r;return`${V.c} server${V.c>1?'s':''} at load ${V.r.toFixed(2)}: p95 <b>${nf(p,1)} s</b>${V.c>1?` (1 server: ${nf(q,1)} s)`:''} → ${ok(p>15?'over the 15 s target':'within target',p<=15)} · max load within target: <b>${nf(m,2)}</b>`}},

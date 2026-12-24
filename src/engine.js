@@ -129,7 +129,7 @@ function sbar(b){
    items: area{p} | line{p,l,dash,w} | band{p:[[x,lo,hi]]} | sc{p,r} (scatter) | bar{x,y,w,y0,l} | cell | vx{x,l} | hy{y,l} | dot{x,y,l} | txt{x,y,l,a}
    c: 1–5 (code colour), 'ac', 'hot', 'mut'. Inputs with opts are buttons; the others are sliders. An input with on:[key,value] shows only while the earlier input `key` has that value.
    ===================================================================== */
-const col=c=>c==null?'var(--ac)':typeof c==='number'?`var(--k${c})`:/^k\d$/.test(c)?`var(--${c})`:c==='hot'?'var(--hot)':c==='mut'?'var(--faint)':'var(--ac)';
+const col=c=>c==null?'var(--ac)':typeof c==='number'?`var(--k${c})`:/^k\d$/.test(c)?`var(--${c})`:c==='hot'?'var(--hot)':c==='mut'?'var(--faint)':c==='ink'?'var(--ink)':'var(--ac)';
 const nice=(a,b,n)=>{const raw=(b-a)/n,p=10**Math.floor(Math.log10(raw)),m=raw/p,st=(m<1.5?1:m<3?2:m<7?5:10)*p,o=[];for(let v=Math.ceil(a/st)*st;v<=b+st*1e-9;v+=st)o.push(+v.toPrecision(12));return o};
 function Plot(box,spec){
  const il=!spec.noil&&/illustrative|simulat|assum/i.test(spec.alt||'');  /* made-up data is marked where the reader sees it */
@@ -164,7 +164,7 @@ function Plot(box,spec){
   const xt=X.t||(lx?[1,10,100,1000,1e4].filter(v=>v>=X.min&&v<=X.max):nice(X.min,X.max,Math.max(3,Math.min(8,Math.floor(pw/70)))));
   for(const t of xt){const[v,l]=Array.isArray(t)?t:[t,fx(t)];h+=`<text class="tk" x="${sx(v)}" y="${mt+ph+13}" text-anchor="middle">${l}</text>`}
   if(X.l)h+=`<text class="tk" x="${ml+pw/2}" y="${mt+ph+27}" text-anchor="middle">${esc(X.l)}</text>`;
-  let g='',lb='',vxi=0;const obs=[],own=o=>D.indexOf(o),cand=(o,a)=>` data-o="${own(o)}" data-c='${JSON.stringify(a.map(q=>[Math.round(q[0]),Math.round(q[1]),q[2]]))}'`;
+  let g='',gd='',lb='',vxi=0;const obs=[],own=o=>D.indexOf(o),cand=(o,a)=>` data-o="${own(o)}" data-c='${JSON.stringify(a.map(q=>[Math.round(q[0]),Math.round(q[1]),q[2]]))}'`;
   const trail=(o,q)=>{for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c2,d]=q[i];if(![a,b,c2,d].every(isFinite))continue;const k=Math.min(60,Math.max(1,Math.ceil(Math.hypot(c2-a,d-b)/5)));for(let j=0;j<k;j++)obs.push([a+(c2-a)*j/k,b+(d-b)*j/k,own(o)])}};
   for(const o of D){const c=col(o.c),dk=typeof o.c==='number'?` data-k="${o.c}"`:'',S=SY(o);
    if(o.k==='line'||o.k==='area')trail(o,o.p.map(q=>[sx(q[0]),S(q[1])]));else if(o.k==='vx')trail(o,[[sx(o.x),mt],[sx(o.x),mt+ph]]);else if(o.k==='hy')trail(o,[[ml,S(o.y)],[W-mr,S(o.y)]]);else if(o.k==='dot'){for(const d of[-4,0,4])obs.push([sx(o.x)+d,S(o.y),-1],[sx(o.x),S(o.y)+d,-1])}
@@ -172,6 +172,7 @@ function Plot(box,spec){
    else if(o.k==='line'){g+=`<polyline${dk} points="${P(o.p,S)}" fill="none" stroke="${c}" stroke-width="${o.w||2.2}"${o.dash?' stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;
     if(o.l){const q=o.p[o.p.length-1],vis=o.p.map(q=>[sx(q[0]),S(q[1])]).filter(q=>q[0]>=ml&&q[0]<=W-mr+1&&q[1]>=mt-8&&q[1]<=mt+ph+1),at=[1,.92,.84,.76,.68,.6,.5,.4,.3,.2,.1].map(r=>vis[Math.round(r*(vis.length-1))]).filter(Boolean),cs=at.flatMap((q,i)=>i?[[q[0],q[1]-7,'middle'],[q[0],q[1]+16,'middle']]:[[Math.min(q[0],W-mr),q[1]-7,'end'],[Math.min(q[0],W-mr),q[1]+16,'end']]);lb+=`<text${dk}${cand(o,cs)} x="${Math.min(sx(q[0]),W-mr)}" y="${S(q[1])-7}" text-anchor="end" fill="${c}">${o.l}</text>`}}
    else if(o.k==='band'){const p=o.p;g+=`<path${dk} d="M${p.map(q=>`${sx(q[0]).toFixed(1)},${S(q[2]).toFixed(1)}`).join(' L')} L${p.slice().reverse().map(q=>`${sx(q[0]).toFixed(1)},${S(q[1]).toFixed(1)}`).join(' L')}Z" fill="${c}" fill-opacity="${o.op??.15}" stroke="none"/>`}
+   else if(o.k==='out')g+=`<path d="M${ml},${mt-6}h${pw}v${ph+6}h${-pw}Z M${P(o.p,S)}Z" fill-rule="evenodd" fill="${c}" fill-opacity="${o.op??.06}"/>`;  /* everything outside a closed curve: nested ones build a height map */
    else if(o.k==='sc'){g+=o.p.map(q=>`<circle cx="${sx(q[0]).toFixed(1)}" cy="${S(q[1]).toFixed(1)}" r="${o.r||2.5}" fill="${q[2]!=null?col(q[2]):c}" fill-opacity="${o.op??.55}"/>`).join('')}
    else if(o.k==='txt'){lb+=`<text${dk} x="${sx(o.x).toFixed(1)}" y="${S(o.y).toFixed(1)}" text-anchor="${o.a||'middle'}" fill="${o.c==null?'var(--ink)':c}">${o.l}</text>`}
    else if(o.k==='bar'){const xa=sx(o.x-o.w/2),xb=sx(o.x+o.w/2),ya=sy(o.y0??y0),yb=sy(o.y);g+=`<rect${dk} x="${xa.toFixed(1)}" y="${Math.min(ya,yb).toFixed(1)}" width="${Math.max(1,xb-xa-1).toFixed(1)}" height="${Math.abs(ya-yb).toFixed(1)}" fill="${c}" fill-opacity="${o.op??.85}" rx="2"/>`;
@@ -183,13 +184,15 @@ function Plot(box,spec){
    else if(o.k==='cell'){const xa=sx(o.x-(o.w||1)/2),xb=sx(o.x+(o.w||1)/2),ya=sy(o.y-(o.h||1)/2),yb=sy(o.y+(o.h||1)/2);g+=`<rect${dk} x="${Math.min(xa,xb).toFixed(1)}" y="${Math.min(ya,yb).toFixed(1)}" width="${Math.max(1,Math.abs(xb-xa)-1).toFixed(1)}" height="${Math.max(1,Math.abs(ya-yb)-1).toFixed(1)}" fill="${c}" fill-opacity="${(.06+.84*Math.max(0,Math.min(1,o.v??.5))).toFixed(2)}" rx="2"/>`;
     if(o.l!=null){const cwp=Math.abs(xb-xa),chp=Math.abs(ya-yb),fs=Math.min(12,chp*.7,cwp*.9/(.62*Math.max(1,String(o.l).length)));
      if(fs>=7)lb+=`<text class="cv" x="${((xa+xb)/2).toFixed(1)}" y="${((ya+yb)/2+fs*.35).toFixed(1)}" text-anchor="middle" fill="${(o.v??.5)>.55?'var(--onac)':'var(--ink)'}" style="font-family:ui-monospace,Menlo,monospace;font-size:${fs.toFixed(1)}px">${o.l}</text>`}}
-   else if(o.k==='dot'){const x=sx(o.x),y=S(o.y);g+=`<circle${dk} cx="${x}" cy="${y}" r="${o.r||5}" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`;
+   else if(o.k==='dot'){const x=sx(o.x),y=S(o.y),s=`<circle${dk} cx="${x}" cy="${y}" r="${o.r||5}" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`;if(x>=ml-1&&x<=W-mr+1&&y>=mt-1&&y<=mt+ph+1)gd+=s;else g+=s;  /* a dot on the edge is drawn whole */
     if(o.l)lb+=`<text x="${x+(o.la==='l'?-9:9)}" y="${y-8}" text-anchor="${o.la==='l'?'end':'start'}" fill="${c}">${o.l}</text>`}}
-  svg.innerHTML=h+`<g clip-path="url(#${id})">${g}</g><g class="pl">${lb}</g>`;declutter(obs,ml,W-mr,mt,mt+ph)}
+  svg.innerHTML=h+`<g clip-path="url(#${id})">${g}</g>${gd}<g class="pl${D.some(o=>o.k==='out')?' hm':''}">${lb}</g>`;declutter(obs,ml,W-mr,mt,mt+ph)}
  /* drop a tick label that collides with an earlier one and keep it inside; give every line label the first place near its own line that is clear of other lines and labels */
  function declutter(obs,L,R,T,B){
   const hit=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height;
-  const kept=[];for(const t of $$('text.tk',svg)){let b=t.getBBox();const s=Math.max(0,b.x+b.width-W)-Math.max(0,-b.x);if(s){t.setAttribute('x',+t.getAttribute('x')-s);b=t.getBBox()}if(kept.some(o=>hit(b,o)))t.remove();else kept.push(b)}
+  const kept=[];for(const t of $$('text.tk',svg)){let b=t.getBBox();const s=Math.max(0,b.x+b.width-W)-Math.max(0,-b.x);if(s){t.setAttribute('x',+t.getAttribute('x')-s);b=t.getBBox()}
+   if(+t.getAttribute('x')===L&&b.y>B-4){const o=kept.find(o=>hit(b,o)),d=o?o.x+o.width+1-b.x:0;if(d>0&&d<=16){t.setAttribute('x',L+d);b=t.getBBox()}}
+   if(kept.some(o=>hit(b,o)))t.remove();else kept.push(b)}
   const placed=[...kept];for(const t of $$('.pl text:not(.cv):not([data-c])',svg)){let b=t.getBBox(),y0=+t.getAttribute('y'),n=0;
    if(b.x+b.width>W)t.setAttribute('x',+t.getAttribute('x')-(b.x+b.width-W));else if(b.x<0)t.setAttribute('x',+t.getAttribute('x')-b.x);b=t.getBBox();
    while(placed.some(o=>hit(b,o))&&n<6){n++;const dy=(n%2?1:-1)*Math.ceil(n/2)*(b.height+1);t.setAttribute('y',y0+dy);b=t.getBBox()}

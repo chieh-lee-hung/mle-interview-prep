@@ -23,12 +23,12 @@ cs:[
 one:`A model can only compute on numbers, so text has to become numbers first. A tokenizer cuts the text into subword ids ${K(1)}, and an embedding table maps each id to one learned row of d numbers ${K(2)}, the same lookup as in ch. 22.`,
 an:FIG.embed,
 num:{h:'GPT-2: vocab 50,257 × d 768 = 38.6 M parameters in the table',src:['Hugging Face GPT-2 docs','https://huggingface.co/docs/transformers/model_doc/gpt2']},
-plot:{alt:'Bigger vocab: fewer tokens per word (illustrative curve for English BPE, left) but a bigger embedding table, as a share of all weights (right; other weights ≈ 12·layers·d²)',
+plot:{alt:'Bigger vocab: fewer tokens per word (illustrative curve for English BPE) but a bigger embedding table, as a share of all weights (other weights ≈ 12·layers·d²); the curve runs from a vocab of 8k (left) to 256k (right) and moves left for a larger model',
  fix:{u:1},in:[{k:'V',l:'Vocab size',min:8,max:256,step:1,v:50,u:'k'},{k:'m',l:'Model',opts:[[0,'124 M'],[1,'1 B'],[2,'7 B'],[3,'70 B']],v:0}],
- x:{min:8,max:256,l:'vocab size (thousands)',t:[8,64,128,192,256]},y:{min:1,max:2,l:'tokens / word',t:[1,1.5,2]},y2:{min:0,max:100,l:'% weights',t:[0,50,100]},
- d:v=>{const xs=rng(8,256,63);return[{k:'line',p:xs.map(V=>[V,C23.tpw(V)]),c:1,l:'tokens per word (illustrative)'},{k:'line',p:xs.map(V=>[V,C23.esh(V,v.m,v.u)]),c:2,ax:2,l:'% in embeddings'},
-  {k:'dot',x:v.V,y:C23.tpw(v.V),c:1},{k:'dot',x:v.V,y:C23.esh(v.V,v.m,v.u),ax:2,c:2}]},
- out:v=>{const d=C23.M[v.m][1],t=C23.tpw(v.V),t2=C23.tpw(Math.min(2*v.V,512));return`${v.V}k × d ${nf(d)}: ${v.u>1?'table + output layer':'table'} <b>${nf(v.V*d*v.u/1000,1)} M</b> = <b>${nf(C23.esh(v.V,v.m,v.u))}%</b> of weights · ${nf(t,2)} tokens per word · doubling V saves ${nf(100*(1-t2/t))}% of tokens`}},
+ x:{min:.08,max:100,log:1,l:'embedding table, % of all weights (log scale)',t:[[.1,'0.1%'],[1,'1%'],[10,'10%'],[100,'100%']]},y:{min:1,max:2,l:'tokens per word',t:[1,1.5,2]},
+ d:v=>{const E=V=>C23.esh(V,v.m,v.u),T=C23.tpw,x=E(v.V),y=T(v.V),L=(V,l,c)=>E(V)>45?{k:'txt',x:E(V)*.95,y:T(V)-.12,l,a:'end',c}:{k:'txt',x:E(V)*1.08,y:T(V)+.06,l,a:'start',c};return[{k:'line',p:rng(8,256,125).map(V=>[E(V),T(V)]),c:2,w:2.6},...[8,32,256].filter(V=>Math.abs(Math.log(V/v.V))>.6).flatMap(V=>[{k:'dot',x:E(V),y:T(V),c:'mut',r:4},L(V,V+'k','mut')]),
+  {k:'dot',x,y,c:2,r:6},L(v.V,`vocab ${v.V}k`,2)]},
+ out:v=>{const d=C23.M[v.m][1],t=C23.tpw(v.V),t2=C23.tpw(Math.min(2*v.V,512));return`${v.V}k × d ${nf(d)}: ${v.u>1?'table + output layer':'table'} <b>${nf(v.V*d*v.u/1000,1)} M</b> = <b>${(s=>s<1?'under 1':nf(s))(C23.esh(v.V,v.m,v.u))}%</b> of weights · ${nf(t,2)} tokens per word · doubling V saves ${nf(100*(1-t2/t))}% of tokens`}},
 fx:`The quiet failure is a tokenizer mismatch. If serving uses a different tokenizer from training, the ids point to the wrong rows and the output is garbage, with no error anywhere. So you ship the tokenizer ${K(1)} together with the model and test that a fixed sentence gives the same ids in training and in serving. In the plot, grow the vocab and watch the table take a bigger share of a small model.`,
 code:{src:`import torch
 import torch.nn.functional as F
